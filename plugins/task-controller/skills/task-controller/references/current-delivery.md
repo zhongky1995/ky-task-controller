@@ -4,7 +4,7 @@ Apply these checks within the existing managed workflow. Keep them off the userâ
 
 ## Recover and compare
 
-Call `task_controller_status` with the existing `statePath` and `summaryOnly: true` (CLI `status --summary-only`). Find the existing state through the project baseline or a known target reference. Resolve multiple candidates against the exact delivery path, project and current user goal. The summary exposes the agreement, owners, runtime handles, current intent, acceptance, open corrections and unresolved questions. Consult full state when checking a permission, worker packet, receipt or prior decision. A registered handle alone cannot prove that a Session is idle.
+Call `task_controller_status` with the existing `statePath` and `summaryOnly: true` when supported. On older hosts use the installed CLI `status --summary-only` or read full status against the same state. Find the existing state through the project baseline or a known target reference. Resolve multiple candidates against the exact delivery path, project and current user goal. The summary exposes the agreement, owners, runtime handles, current intent, acceptance, open corrections and unresolved questions. Consult full state when checking a permission, worker packet, receipt or prior decision. A registered handle alone cannot prove that a Session is idle.
 
 Read `recordedFinalization` as history. Inspect `currentDelivery.artifact` and relevant changes before reusing a conclusion. The summary is a read, not a complete release decision. Use gate checks and finalization for release.
 

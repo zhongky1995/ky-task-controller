@@ -1,6 +1,6 @@
 interface:
   display_name: "KY-TASK"
-  short_description: "延续已有任务与设计，按实际需要协调执行，并对整合后的成果负责"
-  default_prompt: "使用 $task-controller，恢复当前成果、有效决定与工作约定，安排真正需要的工作并持续亲自查看整合结果；沿用授权和机器契约，解决实际制作中的问题，完成当前承诺。"
+  short_description: "持续总控系统型开发与复杂项目，按需直做、分阶段推进或独立派单"
+  default_prompt: "使用 $task-controller 接续目标、已有成果与有效分工，按实际收益决定执行方式，遵守预算和授权，检查整合结果。"
 policy:
   allow_implicit_invocation: true
