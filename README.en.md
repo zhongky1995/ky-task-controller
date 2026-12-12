@@ -4,7 +4,7 @@ Version 0.9.0 adds compact resumption, local file freshness, scoped acceptance a
 
 [中文](README.md) · [MIT License](LICENSE)
 
-KY-TASK is a complex-task controller plugin for Codex Desktop. It investigates enough evidence to establish an executable boundary, builds dependency-aware professional lanes, dispatches ready lanes to visible project-scoped Codex Sessions, collects callbacks, and performs independent final verification. Unclear goals can be investigated before committing to a full production plan.
+KY-TASK coordinates system development and complex projects in Codex Desktop. The main conversation owns the integrated outcome. It can work directly, proceed through checkpoints, or coordinate authorized workers for independent review, isolation or useful parallelism.
 
 ## Why it exists
 
@@ -42,7 +42,7 @@ Distributed work defaults to `native_session_required` and `inherit_or_resolve_r
 
 Continuation and recovery restore outcome, ownership and authority before the next action. A small follow-up does not dissolve existing controller/worker separation. Recovery checks related decisions, not just the last offending action; acceptance compares actual host activity and artifact evidence with the agreement. The plugin cannot intercept calls outside its protocol. Report [multi-turn behavioral evaluation](plugins/task-controller/skills/task-controller/evals/controller-continuity.md) separately from deterministic state tests.
 
-New plans default to strict orchestration even if fields are missing. Legacy
+New multi-lane plans default to strict orchestration even if fields are missing. Legacy
 state reads remain compatible; importing an old contract requires an explicit
 `legacy` policy. Revision-invalidated lanes re-enter the ready frontier, while
 failed/blocked work requires deliberate recovery rather than blind retries.
