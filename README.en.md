@@ -1,5 +1,7 @@
 # KY-TASK Controller
 
+Version 0.9.0 adds compact resumption, local file freshness, scoped acceptance and comparison with supplied host participation. See [current delivery](plugins/task-controller/skills/task-controller/references/current-delivery.md) for coverage and limits.
+
 [中文](README.md) · [MIT License](LICENSE)
 
 KY-TASK is a complex-task controller plugin for Codex Desktop. It investigates enough evidence to establish an executable boundary, builds dependency-aware professional lanes, dispatches ready lanes to visible project-scoped Codex Sessions, collects callbacks, and performs independent final verification. Unclear goals can be investigated before committing to a full production plan.

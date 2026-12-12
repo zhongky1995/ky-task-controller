@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const SERVER_NAME = "KY-TASK State MCP";
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PLUGIN_VERSION = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, ".codex-plugin/plugin.json"), "utf8")).version;
 const HELPER = path.resolve(PLUGIN_ROOT, "scripts/task_controller_state.py");
 const RUNTIME_PROFILE_PATH = path.resolve(PLUGIN_ROOT, "config/worker-runtime-profiles.json");
 const JsonRpcError = { METHOD_NOT_FOUND: -32601, INVALID_PARAMS: -32602 };
@@ -381,6 +382,8 @@ const semanticItemSchema = {
         description: { type: "string" },
         statement: { type: "string" },
         category: { type: "string" },
+        acceptanceIds: { type: "array", minItems: 1, items: { type: "string" } },
+        requiredScope: { type: "string", description: "Manual acceptance only. Require matching observedScope and a locator." },
         authority: { type: "string", enum: ["locked", "agent_may_decide", "propose_then_confirm"] },
         lane: { type: "string" },
         lanes: { type: "array", items: { type: "string" } },
@@ -429,6 +432,7 @@ const contractSpecSchema = {
         audience: { oneOf: [{ type: "string" }, { type: "array", minItems: 1, items: { type: "string" } }] },
         useMode: { type: "string" },
         standalone: { type: "boolean" },
+        readback: { const: "local-sha256", description: "Require exact producer manifest SHA-256 and readable project file." },
         artifactClass: { type: "string" },
         units: {
           type: "array",
@@ -549,12 +553,27 @@ const writeReceiptSchema = {
   required: ["targetId", "targetLocator", "action", "beforeVersion", "afterVersion", "readbackEvidence", "idempotencyKey"],
 };
 
+const observedContributions = {
+  type: "array",
+  description: "Relevant host contributions for this revision only. Supply observed runtime, assigned lane, source locator and attempt IDs where available. Omission means unknown.",
+  items: {
+    type: "object", additionalProperties: false,
+    properties: {
+      runtimeHandle: { type: "string" }, lane: { type: "string" }, source: { type: "string" },
+      workerId: { type: "string" }, requestId: { type: "string" },
+    },
+    required: ["runtimeHandle", "lane", "source"],
+  },
+};
+
 const checkResultSchema = {
   type: "object",
   properties: {
     id: { type: "string" },
     status: { type: "string", enum: ["pass", "fail", "blocked", "unknown"] },
     evidence: { type: "string" },
+    locator: { type: "string", description: "Specific section, test, screenshot or version." },
+    observedScope: { type: "string", description: "Exact environment or audience actually verified." },
   },
   required: ["id", "status", "evidence"],
 };
@@ -741,10 +760,10 @@ const tools = [
   {
     name: "task_controller_status",
     title: "KY-TASK: Read State",
-    description: "Read schema v1 or v2 state. V1 is read-only and requires migration before continuing operations.",
+    description: "Read state and current delivery. Use summaryOnly on continuation to restore owners, intent, scope, open issues and file freshness. V1 requires migration.",
     inputSchema: {
       type: "object",
-      properties: { statePath: { type: "string" } },
+      properties: { summaryOnly: { type: "boolean", default: false }, observedContributions, statePath: { type: "string" } },
       required: ["statePath"],
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -1253,11 +1272,11 @@ const tools = [
   {
     name: "task_controller_gate_check",
     title: "KY-TASK: Gate Check",
-    description: "Check lane, current-revision worker, callback, artifact, runtime, and independent-review gates.",
+    description: "Check dependencies, callbacks, current delivery and review. Include observedContributions when host records are available.",
     inputSchema: {
       type: "object",
       properties: {
-        statePath: { type: "string" },
+        observedContributions, statePath: { type: "string" },
         targetLane: { type: "string", default: "" },
       },
       required: ["statePath"],
@@ -1286,10 +1305,10 @@ const tools = [
   {
     name: "task_controller_finalize",
     title: "KY-TASK: Finalize",
-    description: "Run the final gate and persist finalized state. Completed lanes alone are only finalizable.",
+    description: "Recheck current delivery, compare the same observedContributions as at gate check and persist the reviewed snapshot.",
     inputSchema: {
       type: "object",
-      properties: { statePath: { type: "string" } },
+      properties: { observedContributions, statePath: { type: "string" } },
       required: ["statePath"],
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -1438,8 +1457,14 @@ async function handleToolCall(id, params) {
     toolResult(id, "init", args.statePath, argv);
     return;
   }
+  if (["task_controller_status", "task_controller_gate_check", "task_controller_finalize"].includes(name)
+      && args.observedContributions !== undefined) {
+    if (!Array.isArray(args.observedContributions)) throw new Error("observedContributions must be an array.");
+    argv.push("--observed-contributions", JSON.stringify(args.observedContributions));
+  }
   if (name === "task_controller_status") {
-    toolResult(id, "status", args.statePath);
+    if (args.summaryOnly === true) argv.push("--summary-only");
+    toolResult(id, "status", args.statePath, argv);
     return;
   }
   if (name === "task_controller_next_lane") {
@@ -1725,7 +1750,7 @@ async function handleToolCall(id, params) {
     return;
   }
   if (name === "task_controller_finalize") {
-    toolResult(id, "finalize", args.statePath);
+    toolResult(id, "finalize", args.statePath, argv);
     return;
   }
   throw new Error(`Unknown tool: ${name ?? ""}`);
@@ -1737,7 +1762,7 @@ async function handleRequest(message) {
     sendResult(id, {
       protocolVersion: params?.protocolVersion ?? "2025-11-25",
       capabilities: { tools: {} },
-      serverInfo: { name: SERVER_NAME, version: "0.1.0" },
+      serverInfo: { name: SERVER_NAME, version: PLUGIN_VERSION },
       instructions:
         "KY-TASK schema-v2 state enforces execution policy, revision-bound workers, callback identity, and independent review. State tools do not create workers or write final artifacts.",
     });
