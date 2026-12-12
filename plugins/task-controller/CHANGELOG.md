@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 — 2026-12-12
+
+- Add a compact continuation read and check current project files against the producer's SHA-256 before review and release. Keep historical finalization intact.
+- Compare supplied host contributions with registered runtime, lane and optional attempt IDs. Record the evidence available at release. No automatic host interception.
+- Link essential intent to acceptance, guard removal across revisions, require locatable results for declared manual scopes and distinguish undifferentiated final review evidence.
+- Add synthetic regressions and blind evaluation prompts for real-use and revision quality. Preserve existing structured verification, commercial and runtime policies.
+
 ## Unreleased
 
 - Consolidate execution-mode decisions into one working-agreement reference; remove duplicate split checklists and domain-based mandatory team layouts. Preserve existing authority, Session-first execution, independent review and state gates.

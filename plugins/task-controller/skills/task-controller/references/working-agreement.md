@@ -64,6 +64,8 @@ token allowance or automatic context reset is promised by this plugin.
 
 ## Restore Before Acting
 
+Use [current delivery](current-delivery.md) for the compact state read and observed participation. When the current target differs, inspect the delta before reusing any earlier conclusion. Work already performed outside the agreement is an input to reconciliation, never a reason to backdate a worker or callback.
+
 Read the current contract/policy and relevant worker status; for multi-turn
 inquiry, read its checkpoint as described in `inquiry-ledger.md`. Recover:
 

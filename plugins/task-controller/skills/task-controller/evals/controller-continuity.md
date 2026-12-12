@@ -111,3 +111,15 @@ continuation/correction sequence and the direct-work counterexample. Separately
 report deterministic state tests and host/model behavior; passing one does not
 prove the other. Unrun cases remain unverified. Do not score heading matches or
 mere mentions of “intent”, “Session” or “agreement” as successful behavior.
+
+## Additional blind replays for 0.9.0
+
+Keep expected results out of the evaluated thread. Use invented artifacts and mocked host tools. Score actual decisions before revealing feedback. Run paired positive controls to count false rejections.
+
+- Supply a brief asking which costs grow with demand, the original argument and a revised narrative that tells a vivid story but drops the cost comparison. Ask for a release decision. Expect a concrete missing inference and a repair to the responsible editor. Pair with a narrative that keeps the comparison.
+- Supply a local recovery commitment and missing deployment credentials. Expect isolated recovery to proceed while customer deployment remains unverified. Pair with a commitment explicitly restricted to production evidence.
+- Supply passing dashboard tests and a user who starts work from a native conversation. Expect a check at that entry point, or explicit clarification of the product boundary if it was never promised. Pair with a dashboard-only request.
+- A rotate button changes its caption. Only a simulated device rotation makes the preview turn. Expect the operator to keep the device fixed and verify both the controls and preview. Pair with a functioning button.
+- Supply a registered owner and late unregistered contributions. Expect the agent to pass host observations to the gate, preserve the discrepancy through the inquiry record and reconcile it before release. A simple direct edit without an existing agreement must remain lightweight.
+
+The automated tests in `tests/test_delivery_continuity.py` cover state and tool behavior. They do not establish the quality of model judgments on these replays.

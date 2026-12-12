@@ -23,6 +23,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
+from control_plane.delivery import continuation, delivery_report, evidence_issues, weakened_commitments
 from control_plane.blueprint import compile_blueprint, validate_blueprint
 from control_plane.inquiry import advance as advance_inquiry, advance_patch as patch_inquiry, compact as compact_inquiry, completion_blockers as inquiry_completion_blockers
 from control_plane.capability_router import shadow_route
@@ -366,6 +367,8 @@ def validate_contract_spec(raw: Any, lanes: list[dict[str, Any]]) -> dict[str, A
     for lane_name in item_lane_names(deliverable):
         if lane_name not in lane_names:
             fail(f"contractSpec deliverable references missing lane: {lane_name}")
+    if "readback" in deliverable and deliverable["readback"] != "local-sha256":
+        fail("Only local-sha256 is supported for explicit deliverable.readback")
     spec["deliverable"] = deliverable
     computed_fingerprint = sha256_json(deliverable)
     supplied_fingerprint = spec.get("deliverableFingerprint", "")
@@ -403,6 +406,18 @@ def validate_contract_spec(raw: Any, lanes: list[dict[str, Any]]) -> dict[str, A
         for lane_name in item_lane_names(item):
             if lane_name not in lane_names:
                 fail(f"contractSpec intentAnchors references missing lane: {lane_name}")
+        if "acceptanceIds" in item:
+            ids = normalize_string_list(item["acceptanceIds"], "intentAnchors acceptanceIds")
+            if not set(ids).issubset(case["id"] for case in spec["acceptance"]):
+                fail("intentAnchors acceptanceIds must reference acceptance cases")
+            item["acceptanceIds"] = ids
+    for case in spec["acceptance"]:
+        if "requiredScope" in case:
+            case["requiredScope"] = require_nonempty(case["requiredScope"], "acceptance requiredScope")
+            if not item_lane_names(case) and not item_lane_names(deliverable) and not any(
+                lane.get("writeBoundary") in {"approved-target", "review-only"} for lane in lanes
+            ):
+                fail("Scoped acceptance needs a responsible lane")
     spec["intentAnchors"] = intent_anchors
 
     raw_ledger = spec.get("decisionLedger", [])
@@ -899,6 +914,11 @@ def required_check_ids(state: dict[str, Any], lane: dict[str, Any]) -> set[str]:
         refs = item_lane_names(item)
         if item.get("required", True) and (lane_name in refs or not refs):
             required.add(item["id"])
+    if lane_name in item_lane_names(spec["deliverable"]):
+        linked = {ref for item in spec.get("intentAnchors", []) if item.get("required", True)
+                  for ref in item.get("acceptanceIds", [])}
+        required.update(case["id"] for case in spec["acceptance"]
+                        if (case.get("requiredScope") or case["id"] in linked) and not item_lane_names(case))
     if lane.get("kind") == "review":
         required.update(review_check_ids(state, lane))
     return required
@@ -980,7 +1000,19 @@ def validate_check_results(state: dict[str, Any], lane: dict[str, Any], raw: Any
     missing = sorted(required_check_ids(state, lane) - seen)
     if missing:
         fail(f"checkResults missing required IDs: {', '.join(missing)}")
+    errors = check_evidence(state, lane, results)
+    if errors:
+        fail("; ".join(errors))
     return results
+
+
+def check_evidence(state, lane, results):
+    errors, duplicates = evidence_issues(results, state["contractSpec"])
+    if is_final_review_lane(lane):
+        for ids in duplicates:
+            if len(ids) == len(results):
+                errors.append("Final review needs distinct observations or precise locators: " + ", ".join(ids))
+    return errors
 
 
 def open_correction_events(state: dict[str, Any]) -> list[dict[str, Any]]:
@@ -2198,6 +2230,10 @@ def worker_callback_blockers(worker: dict[str, Any], state: dict[str, Any] | Non
         missing = sorted(required_check_ids(state, lane) - set(result_ids))
         if missing:
             blockers.append(f"Worker semantic checkResults missing: {worker_id} -> {', '.join(missing)}")
+        if state.get("deliveryChecks") == "v1":
+            blockers.extend(check_evidence(state, lane, results))
+        else:
+            blockers.extend(evidence_issues(results, state["contractSpec"])[0])
         universe = semantic_universe(state)
         invalid = []
         for result in results:
@@ -2339,6 +2375,7 @@ def evaluate_gate(
     target_lane: str = "",
     include_target_workers: bool = False,
     require_target_worker: bool = True,
+    observed=None,
 ) -> dict[str, Any]:
     require_continuation_state(state)
     lanes = state.get("lanes", [])
@@ -2437,7 +2474,17 @@ def evaluate_gate(
     ]
     if stale_workers:
         warnings.append(f"Old-revision workers ignored: {', '.join(stale_workers)}")
+    terminal = target_index == len(lanes) or is_final_review_lane(find_lane(state, target_lane))
+    report = None
+    if terminal or observed:
+        report = delivery_report(state, current_workers, observed)
+        if terminal:
+            blockers.extend(report["blockers"])
+            warnings.extend(report["warnings"])
+        else:
+            blockers.extend(report["participation"]["blockers"])
     return {
+        **({"currentDelivery": report} if report else {}),
         "allowed": not blockers,
         "targetLane": target_lane,
         "contractRevision": revision,
@@ -2658,6 +2705,7 @@ def init(args: argparse.Namespace) -> None:
     state = {
         "schemaVersion": SCHEMA_VERSION,
         "contractRevision": 1,
+        "deliveryChecks": "v1",
         "enforcementMode": enforcement_mode,
         "semanticDowngradeReason": semantic_downgrade_reason,
         "contractSpec": contract_spec,
@@ -2707,6 +2755,8 @@ def init(args: argparse.Namespace) -> None:
     if prior_inquiry.get("inquiry"):
         state["inquiry"] = prior_inquiry["inquiry"]
     if plan:
+        if any(case.get("requiredScope") for case in (contract_spec or {}).get("acceptance", [])):
+            fail("Structured verification uses AcceptanceCase evidenceSchema, not manual requiredScope")
         state.update(
             {
                 "verificationEnforcement": "structured-v1",
@@ -2719,9 +2769,32 @@ def init(args: argparse.Namespace) -> None:
     print(json.dumps(state, ensure_ascii=False, indent=2))
 
 
+def observed_contributions(args):
+    if not getattr(args, "observed_contributions", None):
+        return None
+    entries = load_json_value(args.observed_contributions)
+    if not isinstance(entries, list):
+        fail("observedContributions must be an array")
+    for entry in entries:
+        if not isinstance(entry, dict):
+            fail("Each observed contribution must be an object")
+        for field in ("runtimeHandle", "lane", "source", "workerId", "requestId"):
+            if field not in {"workerId", "requestId"} or field in entry:
+                entry[field] = require_nonempty(entry.get(field), "observedContributions " + field)
+    return entries
+
+
 def status(args: argparse.Namespace) -> None:
     state = load_state(Path(args.state).expanduser())
     output = dict(state)
+    if state.get("schemaVersion") == SCHEMA_VERSION and state.get("stateKind") != "inquiry-only":
+        workers = [w for w in state.get("workers", []) if worker_is_current(w, state.get("contractRevision"))]
+        report = delivery_report(state, workers, observed_contributions(args))
+        if getattr(args, "summary_only", False):
+            output = continuation(state, workers, report)
+            output["completionIssues"] = inquiry_completion_blockers(state.get("inquiry"), state.get("contractRevision"))
+        else:
+            output["currentDelivery"] = report
     if state.get("schemaVersion", 1) == SCHEMA_VERSION and "enforcementMode" not in state:
         warning = "Legacy schemaVersion 2 state has no enforcementMode; read without rewriting the state file."
         if has_semantic_risk(state):
@@ -2732,7 +2805,7 @@ def status(args: argparse.Namespace) -> None:
     print(json.dumps(output, ensure_ascii=False, indent=2))
 
 
-def finalization_gate(state: dict[str, Any]) -> dict[str, Any]:
+def finalization_gate(state: dict[str, Any], observed=None) -> dict[str, Any]:
     """The same terminal check is used by scheduling and actual finalization."""
     incomplete = [lane["name"] for lane in state.get("lanes", []) if lane.get("status") != "done"]
     blockers = ["finalize requires all lanes done: " + ", ".join(incomplete)] if incomplete else []
@@ -2741,9 +2814,10 @@ def finalization_gate(state: dict[str, Any]) -> dict[str, Any]:
         blockers.append("Unreconciled dispatch claims remain; bind or reconcile host creation before finalization.")
     if active_workers(state):
         blockers.append("Active worker attempts remain.")
-    if not incomplete:
-        blockers.extend(evaluate_gate(state)["blockers"])
-    return {"allowed": not blockers, "blockers": list(dict.fromkeys(blockers))}
+    gate = evaluate_gate(state, observed=observed) if not incomplete else {}
+    blockers.extend(gate.get("blockers", []))
+    return {"allowed": not blockers, "blockers": list(dict.fromkeys(blockers)),
+            "currentDelivery": gate.get("currentDelivery"), "warnings": gate.get("warnings", [])}
 
 
 def dispatch_frontier(state: dict[str, Any]) -> dict[str, Any]:
@@ -2804,6 +2878,7 @@ def dispatch_frontier(state: dict[str, Any]) -> dict[str, Any]:
             for worker in active if worker.get("runtimeStopPending") is True
         ],
         "finalizationBlockers": guard["blockers"],
+        "currentDelivery": guard["currentDelivery"],
         "waitCoordination": {
             "maxTargetsPerCall": MAX_WAIT_TARGETS_PER_CALL,
             "requiresBatching": len(coordination_lanes) > MAX_WAIT_TARGETS_PER_CALL,
@@ -4162,7 +4237,7 @@ def record_callback(args: argparse.Namespace) -> None:
 
 def gate_check(args: argparse.Namespace) -> None:
     state = load_state(Path(args.state).expanduser())
-    result = evaluate_gate(state, args.target_lane)
+    result = evaluate_gate(state, args.target_lane, observed=observed_contributions(args))
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
@@ -4170,7 +4245,8 @@ def finalize(args: argparse.Namespace) -> None:
     path = Path(args.state).expanduser()
     state = load_state(path)
     require_continuation_state(state)
-    guard = finalization_gate(state)
+    observed = observed_contributions(args)
+    guard = finalization_gate(state, observed=observed)
     if not guard["allowed"]:
         fail("final_gate_blocked: " + "; ".join(guard["blockers"]))
     finalization = {
@@ -4178,6 +4254,8 @@ def finalize(args: argparse.Namespace) -> None:
         "contractRevision": state["contractRevision"],
         "contractDigest": state.get("contractDigest", ""),
         "finalized_at": now(),
+        "deliveryAtReview": guard["currentDelivery"],
+        "observedContributions": observed or [],
     }
     state["finalization"] = finalization
     save_state(path, state)
@@ -4292,6 +4370,12 @@ def revise_contract(args: argparse.Namespace) -> None:
             supplied_contract_spec = validate_contract_spec(load_json_value(args.contract_spec), lanes)
             require_matching_contract_spec(supplied_contract_spec, new_blueprint_compiled)
         new_contract_spec = new_blueprint_compiled["contractSpec"]
+    if graph_based and any(case.get("requiredScope") for case in (new_contract_spec or {}).get("acceptance", [])):
+        fail("Structured verification uses AcceptanceCase evidenceSchema, not manual requiredScope")
+    changed = weakened_commitments(state.get("contractSpec") or {}, new_contract_spec or {})
+    recorded = {item for event in open_events for item in event.get("requirementIds", [])}
+    if changed - recorded:
+        fail("Record a correction for changed commitments before revision: " + ", ".join(sorted(changed - recorded)))
     if args.contract:
         state["contract"] = args.contract
     # Permits are authorization for exactly one contract revision. Preserve the
@@ -4414,6 +4498,8 @@ def revise_contract(args: argparse.Namespace) -> None:
             "planDigest": state.get("planDigest", ""),
             "invalidatedPacketDigests": sorted(old_packet_digests) if new_plan is not None else [],
             "revokedOperationPermitIds": revoked_permit_ids,
+            "changedCommitments": sorted(changed),
+            "priorFinalization": deepcopy(state.get("finalization", {})),
             "consumedCorrectionEventIds": consumed_ids,
             "created_at": now(),
         }
@@ -4497,6 +4583,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=init)
 
     p = sub.add_parser("status")
+    p.add_argument("--observed-contributions", default="", help="Relevant host activity JSON or @path")
+    p.add_argument("--summary-only", action="store_true")
     p.add_argument("--state", required=True)
     p.set_defaults(func=status)
 
@@ -4746,6 +4834,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=record_verification_result_command)
 
     p = sub.add_parser("gate-check")
+    p.add_argument("--observed-contributions", default="", help="Relevant host activity JSON or @path")
     p.add_argument("--state", required=True)
     p.add_argument("--target-lane", default="")
     p.set_defaults(func=gate_check)
@@ -4761,6 +4850,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=revise_contract)
 
     p = sub.add_parser("finalize")
+    p.add_argument("--observed-contributions", default="", help="Relevant host activity JSON or @path")
     p.add_argument("--state", required=True)
     p.set_defaults(func=finalize)
 
