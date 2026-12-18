@@ -1,6 +1,6 @@
 interface:
   display_name: "Task Boundary Planner"
-  short_description: "只补影响执行的边界、取舍和依赖，复用现有验证约定"
-  default_prompt: "使用 $task-boundary-planner 从当前成果和可观察目标倒推首个可用结果，只补影响执行的取舍、依赖和验证方法。"
+  short_description: "从使用目标推导方案取舍、工作范围、依赖关系和整体成败的判断依据"
+  default_prompt: "使用 $task-boundary-planner 结合已有材料理清需求和方案取舍，按可用结果拆解工作，说明依赖、汇合点和如何判断整体目标达成。"
 policy:
   allow_implicit_invocation: true

@@ -1,6 +1,6 @@
 interface:
   display_name: "KY-TASK"
-  short_description: "持续总控系统型开发与复杂项目，按需直做、分阶段推进或独立派单"
-  default_prompt: "使用 $task-controller 接续目标、已有成果与有效分工，按实际收益决定执行方式，遵守预算和授权，检查整合结果。"
+  short_description: "总控复杂项目，分析需求、构思方案、拆解任务、调度并验证整体结果"
+  default_prompt: "使用 $task-controller 总控任务。沿用有效决定和分工，从使用目标推导方案和工作依赖，再选择执行方式。遵守预算和授权，验证整合后的结果。"
 policy:
   allow_implicit_invocation: true

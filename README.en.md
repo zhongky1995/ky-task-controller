@@ -4,7 +4,7 @@ Version 0.9.0 adds compact resumption, local file freshness, scoped acceptance a
 
 [中文](README.md) · [MIT License](LICENSE)
 
-KY-TASK coordinates system development and complex projects in Codex Desktop. The main conversation owns the integrated outcome. It can work directly, proceed through checkpoints, or coordinate authorized workers for independent review, isolation or useful parallelism.
+KY-TASK coordinates system development and complex projects in Codex Desktop. The main conversation identifies the decision or action the user needs, develops a solution and maps the work by its dependencies. It checks the integrated result from the user's entry point and traces failures back to their source.
 
 ## Why it exists
 
@@ -34,7 +34,7 @@ KY-TASK addresses those failure modes with:
 
 ## Safe defaults
 
-Execution decisions have one maintained source, `working-agreement.md`: preserve existing ownership first, then split new work for actual isolation, review or parallelism benefits, not domain names or professional-layer counts. Internal research and checks do not introduce ritual user approvals. Existing runtime, commercial and independent-review boundaries remain intact.
+Work decomposition and dispatch are separate decisions. A single deliverable can require several judgments, and one owner can work through dependent stages. Use [task scoping](plugins/task-controller/skills/task-boundary-planner/SKILL.md) to clarify boundaries and handoffs. The [working agreement](plugins/task-controller/skills/task-controller/references/working-agreement.md) governs direct work, checkpoints and independent execution. Preserve existing ownership, budgets, approvals and review requirements. Reuse management views when helpful. Small edits can stay direct.
 
 The open-source distribution contains no standing user approval, account credentials, local project paths, or conversation history.
 

@@ -1,7 +1,8 @@
 # Work Orchestration Contract
 
-Use this reference after the task boundary is known and before worker runtime
-selection. It applies to every composite task; it is not a domain scenario pack.
+Use this reference to compile or revise a multi-lane plan after the task
+boundary is known and before worker runtime selection. A direct task can have
+several dependent decisions without needing a formal execution graph.
 
 ## The Four Separate Decisions
 

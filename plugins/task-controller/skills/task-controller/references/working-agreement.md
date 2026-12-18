@@ -1,7 +1,6 @@
 # Continuing The Working Agreement
 
-Use on continuation, correction, recovery or controller handoff. The purpose is
-to carry the user's intent into the next real action, not add more paperwork.
+Use for initial routing, continuation, correction, recovery or handoff.
 
 ## One Execution Decision
 
@@ -10,19 +9,23 @@ to implement the selected mode, not additional reasons to force a split.
 
 1. Restore an existing agreement before applying initial routing. Continue its
    ownership/runtime boundaries; a smaller next step is not a mode reset.
-2. For new work, identify the outcome and required professional considerations.
-   Separate responsibilities only when useful parallelism, incompatible authority
-   or write boundaries, necessary independent review, or demonstrated context
-   interference justifies the handoff cost. Domain names, three professional
-   layers, a file write or a previous failure alone do not require workers.
+2. For complex work, understand the decision or action the result must support.
+   Use the proposed solution to identify the work, what each downstream choice
+   consumes, and where to test the parts together. A single output file gives
+   no evidence for a particular number of workers. Reuse clear decisions as
+   the format changes. This reasoning can fit in the existing plan or message.
 3. Use `direct` for cohesive bounded work without an independent-worker requirement.
-   Use `sequential-lanes` when intermediate evidence/checkpoints help one owner
-   but independent workers add no value. Neither mode claims independent review.
+   Use `sequential-lanes` when one owner needs an upstream result to guide
+   later work. Check that result before scaling dependent work. Neither mode
+   claims independent review.
 4. Use `distributed` when the user explicitly requires independent execution or
    the task needs isolation/independent review that one owner cannot provide.
-   It can also be selected for useful parallelism. Record mandatory requirements
-   as such; do not label them optional to bypass admission. Keep tightly coupled
-   definition and production together unless a reliable handoff preserves meaning.
+   Consider parallel work when its benefit exceeds the handoff cost. Anticipate
+   context interference when production would crowd out a material judgment.
+   Revisit the mode when dependencies are repeatedly lost. Preserve a continuing
+   owner for integration and pass on decisions with their basis. Keep mandatory
+   requirements binding. Respect the user's choice of separate conversations
+   when requested and authorized.
 5. After choosing distribution, apply the task's runtime policy and actual host
    authority. Session-first remains the default; no silent subagent substitution.
    Reuse compatible idle execution/review Sessions, creating only for a concrete

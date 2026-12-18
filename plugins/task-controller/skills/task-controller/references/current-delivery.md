@@ -1,6 +1,12 @@
 # Current delivery and continuation
 
-Apply these checks within the existing managed workflow. Keep them off the user’s desk. Ordinary direct work does not need a state file.
+Check the delivered result in every mode. The state, callback and release procedures below apply to managed work. Ordinary direct work does not need a state file.
+
+## Test the integrated result
+
+Use a representative decision or task from the current brief. Follow it across the parts that depend on one another. Change a condition that should change the answer and look for a contradictory handoff, missing evidence or lost scope. A reader of a proposal should be able to trace the recommendation to the need and decide what to accept. A software user should be able to finish the task from the promised entry point and see the effect where it matters.
+
+If that fails, find the earliest unsupported assumption, design choice, handoff or implementation error. Repair it within the agreed ownership and scope, then recheck the original case and affected downstream results. Preserve working parts. A proposed acceptance test is evidence of a plan only.
 
 ## Recover and compare
 
