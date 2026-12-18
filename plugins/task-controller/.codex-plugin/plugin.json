@@ -1,7 +1,7 @@
 {
   "name": "task-controller",
   "version": "0.9.0",
-  "description": "KY-TASK coordinates system development and complex projects, with optional task scoping and governed worker execution.",
+  "description": "KY-TASK helps plan complex work, map dependencies, coordinate authorized execution and verify the integrated result.",
   "author": {
     "name": "Zhuanz"
   },
@@ -9,8 +9,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "KY-TASK",
-    "shortDescription": "系统型开发与复杂项目总控，按需协作。",
-    "longDescription": "主会话持续负责目标、专业判断、依赖、交付和核验。按实际需要直做、分阶段推进或独立派单。沿用已有管理记录、预算和授权，分布执行时核实项目、写入范围、回传和独立复核。",
+    "shortDescription": "系统型开发与复杂项目的需求分析、任务拆解、调度和整体验证。",
+    "longDescription": "主会话分析使用目标、构思方案，按结果和依赖拆解工作，再选择直做、分阶段或独立派单。从实际使用者角度核验整合结果。沿用已有管理视图、预算和授权，分布执行时核实项目、写入范围、回传和独立复核。",
     "developerName": "Zhuanz",
     "category": "Productivity",
     "capabilities": [
@@ -18,7 +18,7 @@
       "Write"
     ],
     "defaultPrompt": [
-      "用 KY-TASK 总控这项工作，沿用已有决定和成果，按任务与风险选择直做、分阶段或独立派单，并核对整合结果。",
+      "用 KY-TASK 总控这项工作。结合已有决定和成果，想清需求和方案，按结果与依赖拆解，再决定如何调度。按授权推进，从使用者角度验证整体结果。",
       "\u7ee7\u7eed\u6267\u884c\u4e0b\u4e00\u6761\u5df2\u6279\u51c6\u7684 lane\u3002",
       "\u6309 KY-TASK \u5951\u7ea6\u68c0\u67e5\u8fd9\u6b21\u6267\u884c\u6709\u6ca1\u6709\u8dd1\u504f\u3002"
     ]
