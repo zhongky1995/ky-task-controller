@@ -51,4 +51,4 @@ description: 为新任务和已有项目理清需求、方案取舍、范围与�
 
 KY-TASK 状态已启用时，确认实质契约影响后调用 `task_controller_record_correction`，带证据、影响 requirement 与 `recommendedInvalidFromLane`，再用 `task_controller_revise_contract` 消费全部开放事件。关键词仅帮助发现线索，不能代替语义判断；修正用户已明确的决定不要求再次确认。具体见 [持续执行](../task-controller/references/continuous-execution.md)。
 
-交接说明当前结果及依据、剩余关键未知与接下来怎样继续。实际使用与整体质量由制作承担者及总控持续判断，专业检查按后果与真实疑点安排；本技能不另设通用验收轮次。复盘时优先修正已有指导，能合并就合并，不把每个历史失误新增成永久规则。
+交接说明当前结果及依据、剩余关键未知与接下来怎样继续。实际使用与整体质量由制作承担者及总控持续判断，专业检查按后果与真实疑点安排；本技能不另设通用验收轮次。不把每个历史失误新增成永久规则。
