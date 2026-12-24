@@ -177,6 +177,40 @@ Semantic and business cases must declare an external verifier and cannot be self
 
 `MemoryTestAdapter` is test-only and must never be used in production. `lark-cli` accepts only typed allowlisted operation descriptors (`operation`, `identity`, `resource`, `input`). The adapter compiles the command and binds resource tokens to the approved locator; callers cannot provide argv, shell, environment, working directory, executable, delete command, or a replacement target. Unsupported operations fail closed. KY-TASK cannot technically block a direct external-tool bypass, but that write has no valid receipt or verification result and cannot pass callback, review, or finalization gates.
 
+### Versioned file handoffs
+
+For an existing `workflow_only` worker flow, mark just the local files that
+must survive a handoff. Keep `executionPolicy.targetProjectPath` absolute.
+Give each version one producer. Use the same opaque ID in its `outputContracts`
+and every recipient's `inputContracts`, with the producer in the dependency
+chain. A revision needs a new version or the normal invalidation and re-review.
+Unmarked flows retain the old callback. Keep `semantic_strict` and its
+verification and approval protocol when applicable.
+
+```json
+[
+  {"name":"author","outputContracts":["file-sha256:answer"]},
+  {"name":"reader","dependsOn":["author"],"inputContracts":["file-sha256:answer"]}
+]
+```
+
+Wait for completion. Both callbacks include an `artifactManifest` entry per
+marked file, with the digest measured by that worker from its actual file.
+Keep the immutable source and the received file available through acceptance.
+
+```json
+[{"id":"copy","deliverableId":"file-sha256:answer","path":"blind/17.md","artifactFingerprint":"<64 lowercase SHA-256 hex digits>"}]
+```
+
+Before sending a renamed copy, pass the recipient's actual input manifest and
+`targetLane` to `task_controller_gate_check` (CLI `gate-check --target-lane …
+--artifact-manifest …`). Use the CLI if a running host has the older tool
+schema. Check `previewOnly` and `handoffAllowed` are both true. This preview
+cannot approve a task. Registration, completion and reuse recheck the on-disk
+files. For transformed inputs, verify the mapping and preserved content against
+the source separately and bind the derived file under its own key. A digest
+does not establish authorship, semantic equivalence or what a person read.
+
 ### Semantic enforcement
 
 Schema version remains `2`. Contract spec `2.x` adds the strict business-delivery contract: `interactionMode`, audience/use/standalone/artifact class, optional units/package, source priority, binding decisions, user approval, and exact write policy.

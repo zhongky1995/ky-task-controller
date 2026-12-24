@@ -401,7 +401,7 @@ const artifactManifestItemSchema = {
   type: "object",
   properties: {
     id: { type: "string", description: "Artifact identity." },
-    deliverableId: { type: "string", description: "Must exactly match contractSpec.deliverable.id." },
+    deliverableId: { type: "string", description: "Match contractSpec.deliverable.id in strict mode, or the declared file-sha256:<key> for a workflow_only handoff." },
     path: { type: "string" },
     description: { type: "string" },
     role: { type: "string", enum: ["entrypoint", "appendix", "source"] },
@@ -1123,7 +1123,7 @@ const tools = [
   {
     name: "task_controller_record_callback",
     title: "KY-TASK: Record Callback",
-    description: "Record a current-revision callback. In structured-v1 graph work, approved-target callbacks must cite dispatched operation receipt IDs and ledger-backed verification results; free-text evidence and writeReceipt are legacy-only.",
+    description: "Record a current-revision callback. For marked workflow_only files, supply actual input and output versions in artifactManifest. In structured-v1 graph work, approved-target callbacks must cite dispatched operation receipt IDs and ledger-backed verification results; free-text evidence and writeReceipt are legacy-only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1278,6 +1278,8 @@ const tools = [
       properties: {
         observedContributions, statePath: { type: "string" },
         targetLane: { type: "string", default: "" },
+        artifactManifest: { type: "array", minItems: 1, items: artifactManifestItemSchema,
+          description: "Only for pre-dispatch workflow_only copy verification. A preview is not approval." },
       },
       required: ["statePath"],
     },
@@ -1730,6 +1732,7 @@ async function handleToolCall(id, params) {
   }
   if (name === "task_controller_gate_check") {
     pushString(argv, "--target-lane", args.targetLane);
+    if (args.artifactManifest !== undefined) argv.push("--artifact-manifest", JSON.stringify(args.artifactManifest));
     toolResult(id, "gate-check", args.statePath, argv);
     return;
   }

@@ -1,6 +1,6 @@
 {
   "name": "task-controller",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "KY-TASK helps plan complex work, map dependencies, coordinate authorized execution and verify the integrated result.",
   "author": {
     "name": "Zhuanz"

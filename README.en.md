@@ -1,6 +1,6 @@
 # KY-TASK Controller
 
-Version 0.9.0 adds compact resumption, local file freshness, scoped acceptance and comparison with supplied host participation. See [current delivery](plugins/task-controller/skills/task-controller/references/current-delivery.md) for coverage and limits.
+Version 0.10.0 adds [version checks for selected local file handoffs](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs) in existing `workflow_only` tasks. Ordinary direct work needs no state file. See [current delivery](plugins/task-controller/skills/task-controller/references/current-delivery.md) for coverage and limits.
 
 [中文](README.md) · [MIT License](LICENSE)
 

@@ -1,6 +1,11 @@
 # Current delivery and continuation
 
-Check the delivered result in every mode. The state, callback and release procedures below apply to managed work. Ordinary direct work does not need a state file.
+For an exact transfer compare the outgoing content and the destination readback
+with the adopted source. Keep the baseline independent of the working copy.
+For format changes compare the text, order and required structure after only
+the agreed conversions. A changed line break alone says nothing about quality.
+For authorized rewrites compare the professional decisions and preserved facts.
+Ordinary direct work needs no state file. The state procedures below apply to managed work.
 
 ## Test the integrated result
 

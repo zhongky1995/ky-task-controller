@@ -22,14 +22,21 @@ interpretations, candidate explanations and optional suggestions. Verified facts
 are evidence, not automatically instructions. A suggestion becomes binding only
 through an authorized decision, not repetition in a handoff or acceptance list.
 
-State which professional decisions the owner may make: for example structure,
-argument, examples and expression in a proposal, or implementation approach inside
-an agreed software interface. The owner may reject a controller hypothesis with
-evidence and continue within delegated authority. Preserve exact constraints where
-the user, compatibility, permissions or correctness require them. This freedom
-does not waive recorded contracts: if a proposed change affects a binding term,
-return the concrete conflict through the existing correction/revision protocol;
-continue only unaffected work until it is resolved.
+Use `semanticOwner` and `semanticAuthority` to preserve the delegated decisions
+through the last substantive edit. A verifier reports the conflict and evidence.
+The owner can reject a proposed fix. Apply authorized corrections directly.
+Implementation and formatting preserve accepted behavior, claims and voice.
+An authorized rewrite can change them within scope. Changes to binding terms
+use the existing correction and revision process.
+
+For independent review, production from an accepted source, professional
+handoff or reuse of an earlier verdict, identify the exact completed version.
+In managed `workflow_only` work with local worker files, use a matching
+`file-sha256:<key>` output and input contract and a real dependency. Follow
+[the runtime protocol](runtime-protocol.md#versioned-file-handoffs) before
+sending. Keep strict receipt requirements intact. For direct work, keep the
+adopted source in the existing file or task history and compare at delivery.
+No extra lane, approval or archive is needed.
 
 Give enough context to solve the work, not an exhaustive recipe. Include necessary
 research, production, integration and self-review in the responsibility; do not
