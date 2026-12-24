@@ -352,6 +352,79 @@ class ControllerTestCase(unittest.TestCase):
         )
 
 
+class VersionedHandoffTests(ControllerTestCase):
+    def setUp(self):
+        super().setUp()
+        self.key = "file-sha256:submission"
+        self.source = self.state.parent.resolve() / "signed.md"
+        self.copy = self.source.with_name("anonymous.md")
+        self.source.write_text("signed")
+        self.copy.write_text("signed")
+        self.init_state([
+            {"name": "author", "workerRequired": True, "outputContracts": [self.key]},
+            {"name": "reader", "workerRequired": True, "dependsOn": ["author"], "inputContracts": [self.key]},
+        ], required_worker_lanes=["author", "reader"], target_project_path=str(self.source.parent))
+        self.register_managed("w", "author", "req1", "a")
+
+    def receipt(self, file):
+        return [{"id": "work", "deliverableId": self.key, "path": file.name,
+                 "artifactFingerprint": hashlib.sha256(file.read_bytes()).hexdigest()}]
+
+    def submit(self, lane, manifest, ok=True):
+        return self.command("record-callback", "--worker-id", "w" if lane == "author" else "r",
+                            "--from-lane", lane, "--gate-decision", "pass", "--artifact", "work",
+                            "--artifact-manifest", json.dumps(manifest), ok=ok)
+
+    def release(self):
+        self.submit("author", self.receipt(self.source))
+        self.command("complete-lane", "--lane", "author", "--artifact", "signed.md")
+
+    def preview(self):
+        return self.output(self.command("gate-check", "--target-lane", "reader",
+                                        "--artifact-manifest", json.dumps(self.receipt(self.copy))))
+
+    def test_must_bind_completed_producer_and_actual_received_copy(self):
+        self.assertFalse(self.preview()["handoffAllowed"])
+        self.submit("author", [], ok=False)
+        self.submit("author", self.receipt(self.source) * 2, ok=False)
+        self.submit("author", [dict(self.receipt(self.source)[0], path="../outside")], ok=False)
+        self.release()
+        self.copy.write_text("early")
+        self.assertFalse(self.preview()["handoffAllowed"])
+        self.register_managed("r", "reader", "req2", "b")
+        self.submit("reader", self.receipt(self.copy), ok=False)
+        self.submit("reader", [dict(self.receipt(self.source)[0], path=self.copy.name)], ok=False)
+        self.copy.write_text("signed")
+        self.assertTrue(self.preview()["handoffAllowed"])
+        self.assertFalse(self.preview()["allowed"])
+        self.submit("reader", self.receipt(self.copy))
+        self.command("complete-lane", "--lane", "reader", "--artifact", "review")
+        self.assertTrue(self.output(self.command("gate-check"))["allowed"])
+        self.copy.unlink()
+        self.assertFalse(self.output(self.command("gate-check"))["allowed"])
+        self.command("finalize", ok=False)
+
+    def test_unrelated_lane_is_not_blocked_by_another_handoff(self):
+        from scripts.task_controller_state import evaluate_gate
+        self.release()
+        state = json.loads(self.state.read_text())
+        state["lanes"].append({"name": "unrelated", "dependsOn": [], "status": "pending"})
+        self.source.unlink()
+        self.assertTrue(evaluate_gate(state, "unrelated", require_target_worker=False)["allowed"])
+        self.assertFalse(evaluate_gate(state, "reader", require_target_worker=False)["allowed"])
+
+    def test_source_rechecked_at_dispatch_completion_and_reuse(self):
+        self.release()
+        self.source.write_text("later")
+        self.assertIn("changed", self.register_managed("r", "reader", "req2", "b", ok=False).stderr)
+        self.source.write_text("signed")
+        self.register_managed("r", "reader", "req2", "b")
+        self.source.unlink()
+        self.source.symlink_to(self.copy)
+        self.assertIn("unsafe", self.submit("reader", self.receipt(self.copy), ok=False).stderr)
+        self.assertTrue(self.output(self.command("status", "--summary-only"))["currentDelivery"]["blockers"])
+
+
 class ExecutionPolicyTests(ControllerTestCase):
     def test_explicit_approval_uses_native_sessions(self) -> None:
         state = self.output(

@@ -41,6 +41,89 @@ def _file_digest(root, relative):
         os.close(fd)
 
 
+def _project_digest(state, target):
+    """Share the bounded local read path for handoffs and final delivery."""
+    root = Path((state.get("executionPolicy") or {}).get("targetProjectPath") or "")
+    if not root.is_absolute() or root == Path("/") or ".." in root.parts:
+        raise ValueError("no bounded project root")
+    if not isinstance(target, str) or "://" in target or not target.strip():
+        raise ValueError("invalid file")
+    relative = (root / target).relative_to(root)
+    if not relative.parts or ".." in relative.parts:
+        raise ValueError("invalid path")
+    return _file_digest(root, relative)
+
+
+def file_contracts(lane, field):
+    return {key for key in lane.get(field, []) if isinstance(key, str) and key.startswith("file-sha256:")}
+
+
+def handoff_manifest(state, lane, manifest, producers, *, inputs_only=False):
+    """Validate one worker's actual files. A renamed copy needs the same producer bytes."""
+    inputs = file_contracts(lane, "inputContracts")
+    outputs = set() if inputs_only else file_contracts(lane, "outputContracts")
+    keys = inputs | outputs
+    if not keys or inputs & outputs or "file-sha256:" in keys:
+        raise ValueError("expected distinct named file-sha256 contracts")
+    if not isinstance(manifest, list) or not all(isinstance(m, dict) for m in manifest):
+        raise ValueError("missing handoff artifactManifest")
+    entries = {}
+    for entry in manifest:
+        key = entry.get("deliverableId")
+        if not isinstance(key, str) or key not in keys or key in entries:
+            raise ValueError("unknown or duplicate handoff contract")
+        if not isinstance(entry.get("id"), str) or not entry["id"].strip():
+            raise ValueError(f"{key} missing artifact id")
+        fingerprint = entry.get("artifactFingerprint")
+        if not isinstance(fingerprint, str) or not re.fullmatch("[0-9a-f]{64}", fingerprint):
+            raise ValueError(f"{key} requires a lowercase SHA-256")
+        if key in inputs and producers is not None and producers.get(key) != fingerprint:
+            raise ValueError(f"{key} does not match a completed producer")
+        try:
+            actual = _project_digest(state, entry.get("path"))
+        except (OSError, ValueError):
+            raise ValueError(f"{key} missing, unsafe or unreadable local file") from None
+        if actual != fingerprint:
+            raise ValueError(f"{key} changed since handoff")
+        entries[key] = fingerprint
+    if keys - entries.keys():
+        raise ValueError("missing handoff version: " + ", ".join(sorted(keys - entries.keys())))
+    return {key: entries[key] for key in outputs}
+
+
+def handoff_check(state, lanes, workers):
+    """Return only proven producer versions in the applicable dependency closure."""
+    producers, blockers = {}, []
+    if state.get("enforcementMode") != "workflow_only":
+        return producers, blockers
+    # Lane storage order need not be dependency order. Check each receipt's
+    # bytes once, then reconcile all consumed versions with their producers.
+    consumed = []
+    for lane in lanes:
+        if not (file_contracts(lane, "outputContracts") or file_contracts(lane, "inputContracts")):
+            continue
+        name = lane["name"]
+        receipts = [w for w in workers if w["lane"] == name and w.get("decision") == "pass"
+                    and w.get("status") == "done" and w.get("callbackReceived")]
+        if not receipts:
+            blockers.append(f"{name}: missing completed file handoff")
+        for worker in receipts:
+            try:
+                manifest = worker.get("artifactManifest")
+                versions = handoff_manifest(state, lane, manifest, None)
+                consumed.extend((name, m["deliverableId"], m["artifactFingerprint"]) for m in manifest
+                                if m["deliverableId"] not in versions)
+                if versions.keys() & producers.keys():
+                    raise ValueError("multiple producers for one handoff, use a distinct contract per version")
+                producers.update(versions)
+            except ValueError as exc:
+                blockers.append(f"{name}: {exc}")
+    for name, key, version in consumed:
+        if producers.get(key) != version:
+            blockers.append(f"{name}: {key} does not match a completed producer")
+    return producers, blockers
+
+
 def artifact_readback(state, workers):
     """Only the declared local file and its producer's exact manifest entry qualify."""
     spec = state.get("contractSpec") or {}
@@ -81,10 +164,7 @@ def artifact_readback(state, workers):
         return dict(result, reason="no bounded project root")
     result["required"] = True
     try:
-        relative = (root / target).relative_to(root)
-        if not relative.parts or ".." in relative.parts:
-            raise ValueError("invalid path")
-        actual = _file_digest(root, relative)
+        actual = _project_digest(state, target)
     except FileNotFoundError:
         return dict(result, status="missing", reason="target or parent missing")
     except (OSError, ValueError):

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 — 2026-12-24
+
+- Keep delegated decisions with their owners through the last substantive edit. Check an exact transfer against the adopted source before sending and after readback.
+- Bind selected local worker outputs and inputs with matching `file-sha256:<key>` contracts in `workflow_only`. Verify actual producer and recipient files at callback and before reuse. Preview renamed copies through the gate check without granting release.
+- Retain existing strict gates, runtime permissions and unmarked task behavior. Verify converted formats and remote deliveries separately.
+
 ## 0.9.0 — 2026-12-12
 
 - Add a compact continuation read and check current project files against the producer's SHA-256 before review and release. Keep historical finalization intact.
@@ -7,7 +13,7 @@
 - Link essential intent to acceptance, guard removal across revisions, require locatable results for declared manual scopes and distinguish undifferentiated final review evidence.
 - Add synthetic regressions and blind evaluation prompts for real-use and revision quality. Preserve existing structured verification, commercial and runtime policies.
 
-## Unreleased
+## Earlier changes included in 0.9.0
 
 - Consolidate execution-mode decisions into one working-agreement reference; remove duplicate split checklists and domain-based mandatory team layouts. Preserve existing authority, Session-first execution, independent review and state gates.
 - Distinguish professional considerations from separate workers and direct initial work from continuation under an existing role agreement. Align architecture-level human-input guidance with continuous scoped execution.

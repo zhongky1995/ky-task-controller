@@ -23,7 +23,10 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
-from control_plane.delivery import continuation, delivery_report, evidence_issues, weakened_commitments
+from control_plane.delivery import (
+    continuation, delivery_report, evidence_issues, file_contracts, handoff_check,
+    handoff_manifest, weakened_commitments,
+)
 from control_plane.blueprint import compile_blueprint, validate_blueprint
 from control_plane.inquiry import advance as advance_inquiry, advance_patch as patch_inquiry, compact as compact_inquiry, completion_blockers as inquiry_completion_blockers
 from control_plane.capability_router import shadow_route
@@ -2436,6 +2439,11 @@ def evaluate_gate(
         if not str(lane.get("artifact", "")).strip():
             blockers.append(f"Lane pass artifact missing: {lane.get('name')}")
     current_workers = [worker for worker in state.get("workers", []) if worker_is_current(worker, revision)]
+    versions, version_issues = handoff_check(state, worker_scope_lanes, current_workers)
+    blockers.extend(version_issues)
+    if target_lane and state.get("enforcementMode") == "workflow_only":
+        for key in file_contracts(find_lane(state, target_lane), "inputContracts") - versions.keys():
+            blockers.append(f"{target_lane}: missing upstream file version {key}")
     for lane in worker_scope_lanes:
         lane_workers = [worker for worker in current_workers if worker.get("lane") == lane.get("name")]
         carried = lane.get("carriedForwardAtRevision") == revision
@@ -2478,13 +2486,17 @@ def evaluate_gate(
     report = None
     if terminal or observed:
         report = delivery_report(state, current_workers, observed)
+        if versions:
+            report["handoffVersions"] = versions
         if terminal:
+            report["blockers"].extend(version_issues)
             blockers.extend(report["blockers"])
             warnings.extend(report["warnings"])
         else:
             blockers.extend(report["participation"]["blockers"])
     return {
         **({"currentDelivery": report} if report else {}),
+        **({"handoffVersions": versions} if versions else {}),
         "allowed": not blockers,
         "targetLane": target_lane,
         "contractRevision": revision,
@@ -2790,6 +2802,10 @@ def status(args: argparse.Namespace) -> None:
     if state.get("schemaVersion") == SCHEMA_VERSION and state.get("stateKind") != "inquiry-only":
         workers = [w for w in state.get("workers", []) if worker_is_current(w, state.get("contractRevision"))]
         report = delivery_report(state, workers, observed_contributions(args))
+        versions, issues = handoff_check(state, [l for l in state.get("lanes", []) if l.get("status") == "done"], workers)
+        if versions:
+            report["handoffVersions"] = versions
+        report["blockers"].extend(issues)
         if getattr(args, "summary_only", False):
             output = continuation(state, workers, report)
             output["completionIssues"] = inquiry_completion_blockers(state.get("inquiry"), state.get("contractRevision"))
@@ -4152,6 +4168,14 @@ def record_callback(args: argparse.Namespace) -> None:
                     write_receipt = normalize_write_receipt(
                         state, load_json_value(args.write_receipt) if args.write_receipt else None
                     )
+    elif (args.gate_decision == "pass" and not correction_events
+          and state.get("enforcementMode") == "workflow_only"
+          and (file_contracts(lane, "inputContracts") or file_contracts(lane, "outputContracts"))):
+        artifact_manifest = load_json_value(args.artifact_manifest) if args.artifact_manifest else []
+        try:
+            handoff_manifest(state, lane, artifact_manifest, upstream_guard.get("handoffVersions", {}))
+        except ValueError as exc:
+            fail(f"handoff_blocked: {exc}")
     observed_mode = args.callback_mode_observed or (
         "managed_result_collected"
         if worker.get("callbackModeExpected") == "managed_result_collected"
@@ -4237,7 +4261,21 @@ def record_callback(args: argparse.Namespace) -> None:
 
 def gate_check(args: argparse.Namespace) -> None:
     state = load_state(Path(args.state).expanduser())
-    result = evaluate_gate(state, args.target_lane, observed=observed_contributions(args))
+    preview = bool(getattr(args, "artifact_manifest", None))
+    if preview and (not args.target_lane or state.get("enforcementMode") != "workflow_only"):
+        fail("File preview requires a workflow_only target lane.")
+    result = evaluate_gate(state, args.target_lane, require_target_worker=not preview,
+                           observed=observed_contributions(args))
+    if preview:
+        result["previewOnly"] = True
+        try:
+            handoff_manifest(state, find_lane(state, args.target_lane), load_json_value(args.artifact_manifest),
+                             result.get("handoffVersions", {}), inputs_only=True)
+        except ValueError as exc:
+            result["allowed"] = False
+            result["blockers"].append(f"handoff_blocked: {exc}")
+        result["handoffAllowed"] = result["allowed"]
+        result["allowed"] = False  # A copy preview can never grant a release or worker gate.
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
@@ -4837,6 +4875,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--observed-contributions", default="", help="Relevant host activity JSON or @path")
     p.add_argument("--state", required=True)
     p.add_argument("--target-lane", default="")
+    p.add_argument("--artifact-manifest", default="", help="Preflight the recipient copies only (JSON array or @path)")
     p.set_defaults(func=gate_check)
 
     p = sub.add_parser("revise-contract")
