@@ -426,14 +426,15 @@ class VersionedHandoffTests(ControllerTestCase):
 
 
 class ExecutionPolicyTests(ControllerTestCase):
-    def test_explicit_approval_uses_native_sessions(self) -> None:
+    def test_explicit_native_assignment_uses_authorized_session(self) -> None:
         state = self.output(
             self.command(
                 "init",
                 "--goal",
-                "native session default",
+                "native session preference",
                 "--lane-definitions",
-                json.dumps([{"name": "research", "workerRequired": True, "dependsOn": []}]),
+                json.dumps([{"name": "research", "workerRequired": True, "dependsOn": [],
+                             "runtimePreference": "native_thread_lane"}]),
                 "--execution-policy",
                 json.dumps(
                     {
@@ -450,7 +451,7 @@ class ExecutionPolicyTests(ControllerTestCase):
             )
         )
         policy = state["executionPolicy"]
-        self.assertEqual("native_session_required", policy["runtimeSelectionPolicy"])
+        self.assertEqual("lane_lifecycle", policy["runtimeSelectionPolicy"])
         self.assertTrue(policy["nativeThreadUserApproved"])
         self.assertEqual(4, policy["maxParallelWorkers"])
         self.assertEqual("inherit_or_resolve_required", policy["projectAffinityPolicy"])
@@ -1920,7 +1921,7 @@ class McpSchemaTests(unittest.TestCase):
         insert_lane = tools["task_controller_insert_lane"]["inputSchema"]["properties"]
         for field in ("workerLifecycle", "contextPolicy", "runtimePreference", "dependsOn"):
             self.assertIn(field, insert_lane)
-        self.assertEqual("native_session_required", policy["properties"]["runtimeSelectionPolicy"]["default"])
+        self.assertEqual("lane_lifecycle", policy["properties"]["runtimeSelectionPolicy"]["default"])
         self.assertEqual(4, policy["properties"]["maxParallelWorkers"]["default"])
         self.assertEqual(10, policy["properties"]["maxParallelWorkers"]["maximum"])
         self.assertEqual(

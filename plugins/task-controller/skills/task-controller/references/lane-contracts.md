@@ -123,8 +123,8 @@ Implementation lane
 - 禁止: old-version contamination, unapproved schema changes, unsupported data writes
 - gate: smoke test and at least one end-to-end chain pass
 - lifecycle: prefer persistent + checkpoint_delta for related production and corrections; use ephemeral + packet_only when task isolation is useful, following the Session reuse policy
-- runtime: native_thread_lane for every distributed lane under the Session-first policy
-- project identity: projectTargetType is project; projectId equals executionPolicy.targetProjectId; projectEnvironment is local or worktree
+- runtime: managed_agent_worker for bounded work or native_thread_lane for authorized Session work
+- native project identity: projectTargetType is project; projectId equals executionPolicy.targetProjectId; projectEnvironment is local or worktree
 - dependsOn: explicit upstream lane names; [] means parallel-ready
 - identity: unique requestId and runtimeHandle for the current contractRevision
 - semantic identity: current contractDigest and deliverableFingerprint

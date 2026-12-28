@@ -1,6 +1,6 @@
 {
   "policyVersion": "1.1",
-  "runtimeSelectionPolicy": "native_session_required",
+  "runtimeSelectionPolicy": "lane_lifecycle",
   "orchestrationPolicy": "strict",
   "nativeThreadUserApproved": false,
   "maxParallelWorkers": 4,
@@ -10,6 +10,6 @@
     "scope": "KY-TASK distributed worker lanes",
     "source": "No standing approval in the open-source distribution",
     "recordedAt": "",
-    "statement": "Require an explicit user request for visible worker conversations or ongoing conversation coordination in the current task; generic execution approval is insufficient. Preserve valid scope across turns and obey host restrictions. Do not silently substitute managed subagents or projectless Sessions."
+    "statement": "Choose authorized runtimes per lane. Visible conversations require explicit task-scoped user authorization. Preserve its scope across turns. Never replace a required Session or a required independent review with a different arrangement without approval."
   }
 }

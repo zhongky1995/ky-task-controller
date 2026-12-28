@@ -14,7 +14,7 @@ Keep closely coupled definition and production with one continuing owner where p
 
 For a KY-TASK multi-lane plan, use [work orchestration](../../task-controller/references/work-orchestration.md) to derive dependencies from actual input/output consumption and identify the semantic owner. Keep shared-target writes serialized and independent investigations eligible for parallel work. Verification consumes the artifact or decision it judges. These operational records serve the chosen workflow, not all ordinary tasks.
 
-The controller owns runtime admission, project affinity, model settings, registration, callback and revision identity. Use [session orchestration](../../task-controller/references/session-orchestration.md) and [dispatch/recovery](../../task-controller/references/dispatch-and-recovery.md) for those exact mechanics. Under the installed Session-first policy, do not silently substitute managed workers or projectless Sessions. Reuse compatible idle Sessions when authorized; a new attempt does not itself require a new conversation.
+The controller owns runtime admission, project affinity, model settings, registration, callback and revision identity. Use [session orchestration](../../task-controller/references/session-orchestration.md) and [dispatch/recovery](../../task-controller/references/dispatch-and-recovery.md) for those exact mechanics. Use a fresh packet for blind review, excluding creator context. Respect existing runtime commitments and reuse compatible authorized Sessions for continuity.
 
 ## Integrate and continue
 

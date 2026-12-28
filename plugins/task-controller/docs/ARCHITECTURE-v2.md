@@ -323,18 +323,19 @@ task contract
 - The stored execution value `multi_session` is a legacy alias for
   `distributed`; runtime selection comes from the locked runtime policy.
 
-### Session-first scheduler policy
+### Worker scheduler policy
 
 The distribution adds an operational policy above the provider-neutral
 architecture:
 
+- `lane_lifecycle` (default) supports managed agents and authorized project Sessions.
 - `native_session_required` selects a visible native Codex Session for every
   distributed lane.
 - `dependsOn` projects the SolutionGraph DAG into controller lane state.
 - `task_controller_ready_lanes` returns the concurrency frontier rather than a
   single next lane.
 - The task graph has no total Lane-count cap. `maxParallelWorkers` bounds only
-  simultaneous Session workers; the distribution default is four and an
+  simultaneous workers; the distribution default is four and an
   explicit task may raise it to ten.
 - Host wait calls coordinate at most eight targets at a time. With nine or ten
   active Sessions, the controller rotates stable wait batches without reducing

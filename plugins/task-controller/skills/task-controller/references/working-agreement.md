@@ -18,24 +18,22 @@ to implement the selected mode, not additional reasons to force a split.
    Use `sequential-lanes` when one owner needs an upstream result to guide
    later work. Check that result before scaling dependent work. Neither mode
    claims independent review.
-4. Use `distributed` when the user explicitly requires independent execution or
-   the task needs isolation/independent review that one owner cannot provide.
-   Consider parallel work when its benefit exceeds the handoff cost. Anticipate
-   context interference when production would crowd out a material judgment.
-   Revisit the mode when dependencies are repeatedly lost. Preserve a continuing
-   owner for integration and pass on decisions with their basis. Keep mandatory
-   requirements binding. Respect the user's choice of separate conversations
-   when requested and authorized.
-5. After choosing distribution, apply the task's runtime policy and actual host
-   authority. Session-first remains the default; no silent subagent substitution.
-   Reuse compatible idle execution/review Sessions, creating only for a concrete
-   isolation, parallelism or context need. No fixed team or Session count.
+4. Choose `distributed` for independent judgment, isolation or a net benefit
+   from parallel work. Account for context interference and repeated rework
+   as well as handoffs. Reconsider the split when key judgments keep getting
+   lost. Keep one owner for integration.
+5. Use a managed subagent for bounded independent work. Prefer an authorized
+   project Session for ongoing ownership or direct user collaboration.
+   Mix as useful. Preserve explicit runtime choices and valid task authority.
 
-Verification scales with the consequence of being wrong. Ordinary checks do not
-each need a reviewer Session; contract-required or consequential independent
-review must remain independent. Existing commercial, sample, receipt and semantic
-gates are not relaxed by this routing rule. Domain guidance supplies standards
-and checks, not a compulsory team topology.
+An independent reviewer must be a different worker who did not produce the
+work. A new role prompt or a fork of the producer history cannot deliver a
+fresh read. For blind review give a new worker only the agreed artifact version,
+audience and neutral questions. Exclude creator explanations, prior verdicts,
+history and project memory. Check what it actually read before treating its
+response as blind. Record the unedited finding before reconciling it. If the
+host cannot isolate the review, disclose the gap. Continue other work.
+Ordinary checks stay local. Commercial, sample and receipt gates still apply.
 
 Checked-in scenario packs can impose additional graph/sample/commercial gates
 once selected; those executable gates remain binding. Check that the actual

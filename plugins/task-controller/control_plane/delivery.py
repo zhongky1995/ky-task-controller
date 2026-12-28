@@ -253,7 +253,7 @@ def continuation(state, workers, report):
     owners = {lane["name"]: [] for lane in state.get("lanes", [])}
     for worker in workers:
         owners.setdefault(worker["lane"], []).append({
-            key: worker.get(key) for key in ("workerId", "requestId", "runtimeHandle", "status", "workerLifecycle")
+            key: worker.get(key) for key in ("workerId", "requestId", "laneRuntime", "runtimeHandle", "status", "workerLifecycle", "decision")
         })
     return {
         "goal": state.get("goal"), "originalIntent": inquiry.get("originalIntent"),
@@ -267,7 +267,8 @@ def continuation(state, workers, report):
         "acceptance": spec.get("acceptance", []), "preserve": spec.get("preserve", []),
         "forbidden": spec.get("forbidden", []), "allowedChanges": spec.get("allowedChanges", []),
         "writePolicy": spec.get("writePolicy"),
-        "lanes": [{**{k: lane.get(k) for k in ("name", "semanticOwner", "writeBoundary", "status", "dependsOn")},
+        "lanes": [{**{k: lane.get(k) for k in ("name", "semanticOwner", "writeBoundary", "status", "dependsOn",
+                                                "workerRequired", "recommendedRuntime")},
                    "workers": owners[lane["name"]]} for lane in state.get("lanes", [])],
         "understanding": inquiry.get("understanding"), "nextAction": inquiry.get("nextAction"),
         "openQuestions": [q for q in inquiry.get("questions", []) if q.get("status") == "open" or

@@ -2,12 +2,12 @@
 
 ## Open-source default
 
-This installation uses visible native Codex Session tasks for every distributed
+The controller selects a permitted runtime for each distributed
 lane:
 
 ```json
 {
-  "runtimeSelectionPolicy": "native_session_required",
+  "runtimeSelectionPolicy": "lane_lifecycle",
   "nativeThreadUserApproved": false,
   "maxParallelWorkers": 4,
   "projectAffinityPolicy": "inherit_or_resolve_required",
@@ -15,16 +15,16 @@ lane:
 }
 ```
 
-The open-source distribution has no standing approval. After the user approves
-distributed execution for the current task, the controller records
-`executionPolicy.nativeThreadUserApproved: true`. If native thread creation or
-messaging is unavailable, execution blocks. Managed subagents and sequential
-lanes require an explicit per-task override to `lane_lifecycle`; they are not
-automatic fallbacks.
+Auto prefers an eligible managed agent for bounded work. For ongoing work
+or direct collaboration use a visible native Session. Only explicit authority
+for visible conversations in this task permits setting `nativeThreadUserApproved`.
+Existing locked policies still apply. A missing or incomplete installation policy
+retains the conservative native-only fallback. Never substitute a local check
+for required independent review.
 
 ## Strict project affinity
 
-Before distributed initialization, the controller calls `list_projects` and
+Before initializing native assignments, the controller calls `list_projects` and
 locks one saved project in `targetProjectId`. It inherits the controller's
 project when available; otherwise it resolves the deepest unique saved-project
 path match from the effective workspace, source materials, or durable target.
@@ -42,13 +42,13 @@ Projectless creation requires both a task-scoped
 
 ## Lifecycle is separate from runtime visibility
 
-- `ephemeral + packet_only`: one bounded Session worker with a narrow packet and
+- `ephemeral + packet_only`: one bounded worker with a narrow packet and
   one callback.
 - `persistent + checkpoint_delta`: a resumable Session workbench that receives
   controlled checkpoint deltas across controller turns.
 
-Both use `native_thread_lane` under the Session-first default. Lifecycle controls
-context retention, not whether the worker appears in the sidebar.
+The former may also use an authorized native Session. The latter needs one.
+Use a fresh, non-forked worker for blind review of a specified version.
 
 ## Dependency-aware concurrency
 
@@ -112,19 +112,11 @@ boundary.
   Session identity.
 - Concurrency never relaxes permits, callbacks, semantic checks, or final gates.
 
-## Compatibility override
+## Explicit selection
 
-For a task that explicitly needs managed subagents, set:
-
-```json
-{
-  "runtimeSelectionPolicy": "lane_lifecycle",
-  "eligibleRuntimes": ["managed_agent_worker", "native_thread_lane"]
-}
-```
-
-This override is task-scoped and must be visible in the locked execution
-policy.
+Use `runtimePreference` to bind a lane. For a visible-only agreement use
+`native_session_required` with an authorized `native_thread_lane`. List only
+eligible runtimes and keep existing task-scoped permissions.
 
 For an explicitly approved projectless task, add:
 

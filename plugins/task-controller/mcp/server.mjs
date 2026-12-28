@@ -123,6 +123,9 @@ const WORKER_LIFECYCLES = ["ephemeral", "persistent"];
 const CONTEXT_POLICIES = ["packet_only", "checkpoint_delta"];
 const RUNTIME_PREFERENCES = ["auto", ...TRUE_WORKER_RUNTIMES];
 const RUNTIME_SELECTION_POLICIES = ["native_session_required", "lane_lifecycle"];
+const policyPath = path.join(PLUGIN_ROOT, "config/runtime-policy.json");
+const defaultSelection = (fs.existsSync(policyPath)
+  ? JSON.parse(fs.readFileSync(policyPath, "utf8")).runtimeSelectionPolicy : null) ?? "native_session_required";
 const ORCHESTRATION_POLICIES = ["strict", "advisory", "legacy"];
 const CONTRIBUTION_ROLES = ["primary", "prerequisite", "supporting", "verification"];
 const SEMANTIC_AUTHORITIES = ["define", "constrain", "implement", "define-and-implement", "verify"];
@@ -263,12 +266,12 @@ const executionPolicySchema = {
     },
     downgradeReason: { type: "string", default: "" },
     requiredWorkerLanes: { type: "array", items: { type: "string" }, default: [] },
-    independentReviewRequired: { type: "boolean", default: false },
+    independentReviewRequired: { type: "boolean", default: false, description: "For managed production plus independent review, enforce separate producer and reviewer workers and current writer coverage." },
     runtimeSelectionPolicy: {
       type: "string",
       enum: RUNTIME_SELECTION_POLICIES,
-      default: "native_session_required",
-      description: "Session-first default requires visible native Codex Session tasks for distributed lanes.",
+      default: defaultSelection,
+      description: "lane_lifecycle chooses per lane from eligible runtimes. Prefer managed agents for bounded work. Persistent or explicitly native work needs an authorized project Session.",
     },
     orchestrationPolicy: {
       type: "string",
@@ -343,7 +346,7 @@ const orchestrationLaneProperties = {
   contributionRole: { type: "string", enum: CONTRIBUTION_ROLES },
   semanticAuthority: { type: "string", enum: SEMANTIC_AUTHORITIES },
   semanticOwner: { type: "boolean", default: false },
-  workerRequired: { type: "boolean", default: false },
+  workerRequired: { type: "boolean", default: false, description: "Set true for independent work, including a standalone review. A local readback is a self-check." },
   writeBoundary: { type: "string", enum: WRITE_BOUNDARIES },
   writeTargets: { type: "array", items: { oneOf: [{ type: "string" }, { type: "object" }] } },
   workerLifecycle: { type: "string", enum: WORKER_LIFECYCLES, default: "ephemeral" },
@@ -659,7 +662,7 @@ const tools = [
   {
     name: "task_controller_plan_orchestration",
     title: "KY-TASK: Plan Work Orchestration",
-    description: "Read-only first-class orchestration plan. Separates parallel frontiers from justified serial edges, validates semantic ownership and handoffs, and matches capabilities per lane before runtime selection.",
+    description: "Read-only dependency and capability plan. Set workerRequired per lane before planning. Local checks cannot attest independent review. Planning does not dispatch workers.",
     inputSchema: {
       type: "object",
       properties: {
@@ -916,7 +919,7 @@ const tools = [
         projectTargetType: {
           type: "string",
           enum: ["project", "projectless"],
-          description: "Explicit create_thread target type. The strict Session-first policy requires project.",
+          description: "Explicit create_thread target type. Native workers require a saved project under strict project affinity.",
         },
         projectId: {
           type: "string",

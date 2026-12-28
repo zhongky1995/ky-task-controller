@@ -169,9 +169,9 @@ When no pack matches:
 2. propose the smallest lane set from actual professional jobs;
 3. compile it with `task_controller_plan_orchestration` in strict mode;
 4. fix blockers and bind lane capabilities;
-5. initialize schema-v2 state from the accepted lane definitions;
-6. resolve the Codex project and dispatch the first ready wave as visible
-   Sessions under the existing Session-first policy.
+5. for native lanes resolve the saved project and check task authorization;
+6. initialize schema-v2 state and dispatch the accepted ready work according
+   to the selected runtime of each lane.
 
 No domain-specific pack should be added merely because a single task needed a
 different graph.
