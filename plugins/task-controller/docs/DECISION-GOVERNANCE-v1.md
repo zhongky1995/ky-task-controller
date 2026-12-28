@@ -131,7 +131,7 @@ artifact and blocks every production lane after the approval node.
   identifies client pricing.
 - Existing `record-correction` remains available. `ingest-feedback` is a safer
   controller shortcut that classifies and records in one atomic mutation.
-- Runtime selection and Session-first policy are unchanged.
+- Apply the task runtime policy to each assignment. Decision reviewers remain separate from producers.
 
 ## Implementation sequence
 

@@ -467,6 +467,9 @@ def compile_orchestration_plan(
                 warnings.append({"code": "legacy_order_dependency", "lane": lane["name"], "reason": "parallelism was not explicitly planned"})
 
     for lane in lanes:
+        if not lane["workerRequired"] and (lane["kind"] == "review" or lane["semanticAuthority"] == "verify"):
+            warnings.append({"code": "self_check_only", "lane": lane["name"],
+                             "reason": "No separate reviewer required. For independent review set workerRequired and verify a distinct, isolated worker."})
         if lane["contributionRole"] not in CONTRIBUTION_ROLES:
             blockers.append({"code": "invalid_contribution_role", "lane": lane["name"], "value": lane["contributionRole"]})
         if lane["semanticAuthority"] not in SEMANTIC_AUTHORITIES:

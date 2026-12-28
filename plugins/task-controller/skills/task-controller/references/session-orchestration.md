@@ -2,13 +2,12 @@
 
 Use this reference when KY-TASK must split real work across independent workers.
 
-For every distributed Codex Desktop worker Session, also apply `codex-thread-adapter.md`. Worker orchestration defines when and why to split; the adapter defines how to discover and use the host thread tools.
+For native Codex Desktop Sessions, also apply `codex-thread-adapter.md`. Worker orchestration defines when and why to split; the adapter defines how to discover and use the host thread tools.
 
 On continuation or correction, first apply `working-agreement.md`. Initial
 small-task routing below does not cancel an existing controller-only role.
-All dispatch and callback instructions require host permission and actual
-user authorization for the specified conversations; tool availability and
-generic execution approval do not grant that authority.
+Respect host permissions and task authority. Visible conversations require
+explicit user authorization. Preserve existing assignments and scope.
 
 ## Principle
 
@@ -19,27 +18,11 @@ Session dispatch is downstream of work orchestration. First apply
 reference to place accepted lanes into worker Sessions. Never use Session
 creation itself as the decomposition method.
 
-KY-TASK follows the KY-style controller/lane pattern:
-
-- `KY-TASK00-总控-任务伙伴` is the only fixed user-facing role.
-- `KY-TASK01+` lanes are generated dynamically for the current task.
-- Registered distributed lanes use real independent runtimes.
-- This distribution requires `native_thread_lane` for distributed lanes through `runtimeSelectionPolicy: native_session_required`.
-- This distribution requires every native worker to belong to one resolved saved Codex project through `projectAffinityPolicy: inherit_or_resolve_required`.
-- Both runtime types are valid registered lanes when they have a distinct `runtimeHandle`, request identity, and recorded callback.
-
-Runtime selection is a lifecycle decision, not a complexity badge:
-
-- `ephemeral` + `packet_only`: one bounded task, one callback, no unrelated controller history; it still receives its own visible Session.
-- `persistent` + `checkpoint_delta`: the lane must survive multiple controller turns, accept direct user intervention, or maintain an ongoing professional workbench; require `native_thread_lane`.
-- The open-source distribution has no standing approval. After explicit task-scoped approval, state records `executionPolicy.nativeThreadUserApproved: true`.
-- Evidence, calculation, implementation, and review do not become persistent merely because they are important.
-
-Use persistent Sessions for continuing responsibilities, including related
-serial delivery/rework and repeated independent checks. Do not equate a lane,
-checkpoint or revised attempt with a new conversation. Before creating one,
-apply the reuse protocol in `dispatch-and-recovery.md`; keep actual parallel
-jobs separate and never use a producer as its own reviewer.
+Under `lane_lifecycle`, use an authorized managed agent for a bounded
+independent job and a project Session for ongoing collaboration. Reserve
+`native_session_required` for tasks requiring visible Sessions throughout.
+Keep `KY-TASK00` responsible for integration. Follow [runtime protocol](runtime-protocol.md)
+for independent review, runtime identity and project scope.
 
 Good worker boundaries:
 
@@ -105,7 +88,7 @@ Execution workers may write only when the handoff explicitly grants the approved
 
 ## Dynamic Role Map
 
-Before creating background lanes, output:
+Use the existing plan or management view. Show relevant assignments and actual participation. The fields below are a reference, not a required user form.
 
 ```text
 role_map:
@@ -159,29 +142,13 @@ KY-TASK05-验收-独立检查
 
 These are examples, not a fixed team.
 
-## Thread Dispatch Protocol
+## Worker dispatch
 
-Before dispatching workers, output:
+For managed workers follow [dispatch and recovery](dispatch-and-recovery.md).
+Verify the returned agent ID and collect its actual result. Apply the following
+thread-specific steps only to native Sessions.
 
-```text
-分会话执行计划
-- 控制会话:
-- 归属项目: projectId / path / resolution source
-- worker 清单:
-- 每个 worker 的任务:
-- 每个 worker 的输入:
-- 每个 worker 的输出:
-- 写入边界:
-- 工具画像:
-- 凭证策略:
-  - 必需:
-  - 可选:
-  - 降级:
-  - 阻塞条件:
-- 禁止动作:
-- 回传格式:
-- 合并方式:
-```
+### Native Session dispatch
 
 After execution and visible-conversation coordination are authorized, call `task_controller_ready_lanes`, then claim each selected lane with `task_controller_claim_dispatch`. `creationAction: create` admits a fresh attempt, not necessarily a new sidebar task; prefer a compatible idle Session. Reconcile repeated/uncertain requests without duplicating creation. The task-scoped `nativeThreadUserApproved: true` record must reflect actual user-message evidence, not substitute for it. Read `dispatch-and-recovery.md` for admission and recovery.
 
@@ -200,7 +167,7 @@ The controller should register each native lane thread with KY-TASK state:
 - `claimId` and the matching `requestId`: the pre-creation reservation
 - `threadId`: required Codex thread id
 - `runtimeHandle`: required and exactly equal to `threadId`; native aliases are not accepted
-- `projectTargetType`: required; `project` under the Session-first policy
+- `projectTargetType`: required; normally `project` for native workers
 - `projectId`: required and exactly equal to `executionPolicy.targetProjectId`
 - `projectEnvironment`: `local` or `worktree`, matching the `create_thread` target
 - `laneRuntime`: `native_thread_lane`
@@ -209,7 +176,7 @@ The controller should register each native lane thread with KY-TASK state:
 - `toolProfile`: lane-specific tools needed by the worker
 - `credentialPolicy`: required/optional credential and scope checks for external writes
 
-Minimum dispatch sequence for mandatory split tasks:
+Native Session dispatch sequence:
 
 1. Check `list_projects` plus native thread creation, messaging, listing, and wait tools.
 2. Resolve and lock `targetProjectId`; initialize distributed state only after this succeeds.
@@ -236,7 +203,7 @@ Any lane that changes an external or durable artifact is an execution lane, incl
 - dashboard block changes.
 - repository, workbook, deck, or client-facing file edits.
 
-When the task is in `distributed` mode, both ephemeral and persistent lanes use `native_thread_lane` under the installed policy. The lifecycle changes context retention, not sidebar visibility.
+Keep the selected runtime for the assignment. Do not silently change a required Session to a managed agent or an independent judgment to a self-check.
 
 ### Dependency Frontier And Parallel Dispatch
 

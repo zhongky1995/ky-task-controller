@@ -5,10 +5,10 @@
 KY-TASK now selects worker runtimes by declared capabilities instead of making
 the central state machine decide directly from runtime names.
 
-This is an internal extensibility seam, not a change to the installed default:
+Default selection uses `lane_lifecycle`:
 
-- distributed work still uses `native_session_required`;
-- the selected worker must be independent, user-visible, and project-capable;
+- ephemeral auto prefers an eligible managed agent;
+- persistent workers must support continuing project Sessions;
 - native Session creation still requires per-task user approval;
 - project affinity still defaults to `inherit_or_resolve_required`;
 - four dependency-ready workers run concurrently by default, while an explicit
@@ -67,10 +67,8 @@ persistent = lane.workerLifecycle == persistent
 explicit approval satisfied when required
 ```
 
-`lane_lifecycle` keeps the compatibility behavior. For an ephemeral `auto`
-lane, `managed_agent_worker` retains the lower selection priority and is chosen
-first. This policy must still be an explicit task-level override; it is not a
-fallback from Session-first execution.
+The installed default, `lane_lifecycle`, prefers `managed_agent_worker` for
+an ephemeral auto lane. Explicit native-only assignments remain binding.
 
 An explicit lane `runtimePreference` is treated as a filter, not permission to
 bypass capability or approval checks.

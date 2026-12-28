@@ -68,6 +68,39 @@ class DispatchRecoveryTests(unittest.TestCase):
         self.command("record-callback", "--worker-id", worker, "--from-lane", name, "--artifact", "synthetic-" + name, "--gate-decision", "pass", "--callback-mode-observed", "active_message")
         self.command("complete-lane", "--lane", name, "--artifact", "synthetic-" + name)
 
+    def test_mixed_dispatch_preserves_visible_owner_and_isolates_short_review(self):
+        tasks = [
+            dict(lane("design", role="primary", authority="define", owner=True, depends=[],
+                      capability="author", outputs=["draft"]), workerLifecycle="persistent"),
+            lane("review", role="verification", authority="verify", depends=["design"],
+                 capability="reader", inputs=["draft"], boundary="review-only"),
+        ]
+        policy = {"mode": "distributed", "eligibleRuntimes": ["managed_agent_worker", "native_thread_lane"],
+                  "nativeThreadUserApproved": True, "targetProjectId": "synthetic-project",
+                  "projectResolutionSource": "controller_project"}
+        state = self.command("init", "--goal", "mixed", "--execution-policy", json.dumps(policy),
+                             "--lane-definitions", json.dumps(tasks), "--active-capability-ids", "author,reader",
+                             "--runtime-availability", json.dumps({"author": True, "reader": True}))
+        self.assertEqual(["native_thread_lane", "managed_agent_worker"],
+                         [item["recommendedRuntime"] for item in state["lanes"]])
+        self.command("register-worker", *self.registration_args("design", "author", "first", self.claim("design", "first")))
+        self.finish("design", "author")
+        claim = self.claim("review", "second")
+        args = ["--worker-id", "reader", "--lane", "review", "--request-id", "second", "--claim-id", claim["claimId"],
+                "--lane-runtime", "managed_agent_worker", "--thread-tool-check", "isolated synthetic agent",
+                "--controller-thread-id", "synthetic-controller", "--task", "review", "--runtime-handle"]
+        self.reject("prior writer history", "register-worker", *args, "synthetic-thread-author")
+        self.reject("distinct from the controller", "register-worker", *args, "synthetic-controller")
+        self.command("register-worker", *args, "new-agent")
+        self.command("record-callback", "--worker-id", "reader", "--from-lane", "review", "--artifact", "finding",
+                     "--gate-decision", "pass", "--callback-mode-observed", "managed_result_collected")
+        self.command("complete-lane", "--lane", "review", "--artifact", "finding")
+        summary = self.command("status", "--summary-only")
+        review = summary["lanes"][1]
+        self.assertEqual("managed_agent_worker", review["workers"][0]["laneRuntime"])
+        self.assertEqual("new-agent", review["workers"][0]["runtimeHandle"])
+        self.assertEqual("pass", review["workers"][0]["decision"])
+
     def test_corrected_output_reenters_frontier_and_cannot_appear_finalizable(self) -> None:
         self.command("init", "--goal", "direct correction", "--lanes", "design")
         self.command("complete-lane", "--lane", "design", "--artifact", "old-artifact")

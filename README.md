@@ -8,7 +8,7 @@ KY-TASK 为 Codex Desktop 中的系统型开发与复杂项目提供持续总控
 
 ## 核心能力
 
-**0.10.0** 支持在关键文件送评和采用前[核对交接版本](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs)。在已有 `workflow_only` 任务中，给需要核对的输入和输出标记 `file-sha256:<key>`。普通直接任务无需建档。
+**0.11.0** 支持在同一任务中按需调度后台子代理和项目内独立会话。可在关键文件送评和采用前[核对交接版本](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs)。在已有 `workflow_only` 任务中，给需要核对的输入和输出标记 `file-sha256:<key>`。普通直接任务无需建档。
 
 使用 `task_controller_status` 的 `summaryOnly: true` 恢复负责人、关键判断、未决事项和交付版本。目录、格式转换及远端结果需按[当前交付与验收](plugins/task-controller/skills/task-controller/references/current-delivery.md)单独核对。
 
@@ -18,7 +18,7 @@ KY-TASK 为 Codex Desktop 中的系统型开发与复杂项目提供持续总控
 - 连续执行：必要研究前置，内部检查通过后继续已授权工作；只有重要取舍、权限缺口或明确人工审批点才需要用户输入。
 - 任务契约：先明确目标、材料、边界、非目标、交付物和验收标准。
 - 一等任务编排：把“任务拆分、并行/串行编排、逐 Lane 能力匹配、Session 运行时选择”分成四个阶段；先锁定唯一语义负责人、主路径、并行波次、串行原因与汇合点，再创建 worker。
-- 项目内多 Session：分布式任务使用侧边栏可见的原生 Codex Session，不静默降级为 Sub Agent。
+- 按需分工。一次性独立判断或并行工作可派后台子代理，持续协作优先用已授权的项目内会话。
 - 会话按职责复用：步骤、验收点和派工次数不等于会话数；相关执行与返修优先沿用已空闲的执行会话，独立复核沿用另一个审查会话。修订保留旧记录并重新核验证据，不默认新开窗口；无固定团队数量。
 - 依赖驱动并行：总 Lane 数不设上限；一次派发所有已满足依赖的 lanes，默认并行 4 个，任务级可显式放宽到 10 个。
 - 派发准入：创建 Session 前原子占位，登记时再次检查名额；同 Lane 不重复派发，创建结果不确定时先核对，旧任务仍在运行时不提前释放名额。
@@ -36,7 +36,7 @@ KY-TASK 为 Codex Desktop 中的系统型开发与复杂项目提供持续总控
 
 公开版不携带作者的个人授权、账号、项目路径或会话记录。
 
-插件默认采用 `native_session_required` 与 `inherit_or_resolve_required`：用户明确要求创建可见工作会话或授权持续的会话协作后，KY-TASK 才能为该任务记录 `nativeThreadUserApproved: true` 并创建项目内 Session；泛泛的执行批准不等于会话授权。有效授权在原范围内沿用，不逐轮重复询问。宿主限制优先；缺少权限、无法解析项目或原生 Session 工具不可用时，停止相关派单并说明原因，不悄悄改用 Sub Agent 或创建项目外会话。
+默认按 `lane_lifecycle` 选择可用执行方式。独立审阅交给未参与创作的执行者。盲审使用新的上下文，只给约定的成品和中性问题。项目内可见会话遵守 `inherit_or_resolve_required`，有本次明确授权才设置 `nativeThreadUserApproved: true`。保留有效授权和已锁定的执行方式。无法独立审阅时说明缺口，自检只报自检。
 
 继续和纠错时先恢复目的、总控/执行者职责与授权，再决定下一步；小修改不会自动取消既有分工。纠错检查相关决策是否一起跑偏，而不只是把眼前动作换个人执行。验收对照实际工具动作与交付证据，不能只看流程登记。插件无法拦截绕过自身流程的调用；[多轮行为验收案例](plugins/task-controller/skills/task-controller/evals/controller-continuity.md) 与自动化状态测试分开报告。
 
@@ -94,7 +94,7 @@ KY-TASK00 总控
 └── KY-TASK03 体验 lane ─────┘
 ```
 
-只有依赖已经满足、且写入目标不冲突的 lanes 才会同时执行。QA/验收必须等待它真正检查的决策、样稿或成品；设计与制作若交接损耗高，则合并为同一个主 Lane，或先冻结明确的交接合同。长期工作台可以使用可恢复 Session；一次性研究则使用只接收窄任务包的独立 Session。
+只有依赖已经满足、且写入目标不冲突的 lanes 才会同时执行。QA/验收必须等待它真正检查的决策、样稿或成品；设计与制作若交接损耗高，则合并为同一个主 Lane，或先冻结明确的交接合同。长期工作台可以使用可恢复 Session；一次性研究可派只接收相关材料的后台子代理。
 
 新建多 lane 计划默认严格编排，不再因缺字段自动进入兼容模式；历史状态仍可读取，主动导入旧契约时显式选择 `legacy`。纠正产生的失效节点会重新进入派发队列，失败/阻塞节点则需要明确处理，不会盲目重试。
 

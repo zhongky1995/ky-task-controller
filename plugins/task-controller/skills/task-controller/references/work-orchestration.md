@@ -188,7 +188,7 @@ evidence, not a ceremonial new conversation.
 
 After orchestration passes:
 
-- choose `ephemeral + packet_only` for one bounded lane output;
+- choose `ephemeral + packet_only` for a bounded job, normally a managed agent;
 - choose `persistent + checkpoint_delta` for a continuing responsibility, including related serial follow-ups within one project;
 - under `native_session_required`, dispatch every distributed lane as a visible
   project-scoped Session;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+
+- Choose managed agents or authorized project Sessions per assignment. Keep locked policies and usage limits.
+- Separate local checks from independent reviews. Show proposed runtimes and actual participation in the existing summary.
+
 ## 0.10.0 — 2026-12-24
 
 - Keep delegated decisions with their owners through the last substantive edit. Check an exact transfer against the adopted source before sending and after readback.

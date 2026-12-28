@@ -199,6 +199,12 @@ class OrchestrationPlanTests(unittest.TestCase):
         self.assertEqual(["delivery-skill"], selected["delivery"])
         self.assertEqual(["review-skill"], selected["review"])
 
+    def test_local_readback_is_allowed_but_cannot_attest_independence(self):
+        review = {"name": "readback", "kind": "review", "workerRequired": False, "dependsOn": []}
+        plan = compile_orchestration_plan([review])
+        self.assertTrue(plan["orchestrationExecutable"])
+        self.assertIn("self_check_only", [item["code"] for item in plan["warnings"]])
+
     def test_legacy_missing_dependencies_are_visible_as_serial_inference(self) -> None:
         plan = compile_orchestration_plan(
             [{"name": "one", "kind": "research"}, {"name": "two", "kind": "support"}],

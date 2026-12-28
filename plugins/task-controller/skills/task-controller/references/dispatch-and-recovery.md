@@ -6,8 +6,8 @@ list is a scheduling snapshot, not a reservation or permission to create.
 
 ## Before Host Creation
 
-1. Use the accepted strict plan, current contract revision, resolved project,
-   and task-scoped approval. Bind exact `capabilityRequirements` per lane.
+1. Use the accepted plan, revision, permitted runtimes and lane capabilities.
+   For native Sessions also verify project and task-scoped approval.
 2. Check the host's callable skill/tool surface. A registry entry or active ID
    alone is not proof of availability. Planning reports `runtimeReady: false`
    for unknown availability even when `orchestrationExecutable: true` means the
@@ -21,10 +21,13 @@ list is a scheduling snapshot, not a reservation or permission to create.
    permits host creation when needed, but does not require a new Session.
    Put the request ID in the worker brief so interrupted creation can
    be found later. Retain the returned `claimId`.
-5. Reuse a compatible idle Session (below), or create one with the locked project target. After its actual thread
-   ID is available and project affinity is checked, register it with that
-   `claimId`, `requestId`, runtime identity, and current packet/contract fields.
-   A queued `clientThreadId` is not an actual `threadId`.
+5. Register the actual handle with the claim and request IDs. For a managed
+   subagent, start with a bounded packet and no inherited history. Use the
+   returned agent ID as `runtimeHandle` and `managed_result_collected` for its
+   actual result. Check the host invocation, identity, context isolation and
+   version in the existing dispatch evidence. For a native Session, verify the
+   resolved project and real thread ID before registration. Defer authorized
+   writes until registration and required permits are in place.
 6. Continue through the admitted parallel frontier before waiting. Capacity
    can change after `ready-lanes`; if a claim is rejected, refresh the frontier.
 
@@ -47,7 +50,7 @@ for other controllers using it; the local ledger cannot detect cross-state or
 host-side activity. Record this evidence and the reuse reason in registration
 `notes`/`threadToolCheck`. Do not switch writer and reviewer roles to save a
 window. A prior writer in this state cannot become its review worker, even after
-supersession; a prior reviewer can continue later reviews of fresh artifacts.
+supersession; reuse an independent reviewer for follow-ups, never for a new blind read.
 
 For a new lane or revised attempt:
 

@@ -10,30 +10,25 @@ Before dispatching revisions, identify what the user wants to improve and which 
 
 On continuation, correction, or handoff, restore the current outcome, controller/worker responsibilities, runtime agreement and authority before choosing the next action. A small follow-up does not silently turn an established controller into the implementation owner. Read `references/working-agreement.md` for these transitions and when actual actions disagree with the recorded workflow. Use existing contract, inquiry and worker records; do not create another mandatory form or confirmation phase.
 
-Host instructions take precedence over this plugin's Session preference. Tool availability is not user authorization: visible conversations require an explicit user request for those conversations or an explicitly authorized ongoing conversation-coordination workflow. A generic request to execute, or to use independent workers, does not supply that authorization. Preserve valid task-scoped authorization across turns; if the required runtime is unauthorized or disallowed, report the precise conflict rather than silently using subagents. This plugin cannot intercept host tool calls made outside its protocol.
+Select each worker by the accepted scope and host authority. Use only verified,
+permitted runtimes in `eligibleRuntimes`. The default `lane_lifecycle` supports
+a mix within the same task. Keep explicit choices and existing assignments.
 
-KY-TASK role model:
-
-- `KY-TASK00-总控-任务伙伴` is the fixed user-facing controller.
-- `KY-TASK01+` lanes are dynamically generated for the actual task.
-- A registered distributed lane must use a real independent worker runtime.
-- This distribution uses `runtimeSelectionPolicy: native_session_required` for distributed work.
-- Every distributed lane therefore uses a visible `native_thread_lane`; managed subagents are not the silent fallback.
-- This distribution also uses `projectAffinityPolicy: inherit_or_resolve_required`.
-- Every native worker Session must be created with a saved Codex `projectId`; silent `projectless` creation is forbidden.
-- The open-source distribution ships without standing approval. Before creating sidebar-visible KY-TASK worker Sessions, obtain explicit approval for the current task and record `executionPolicy.nativeThreadUserApproved: true`.
-- Both runtimes are real workers. `single_thread_section` is only a documented fallback, not an equivalent worker.
-
-Runtime is subordinate to the controller contract:
-
-- KY-TASK must first decide which professional responsibilities must be isolated.
-- It then chooses whether each worker is `ephemeral` or `persistent`.
-- `ephemeral` defaults to `contextPolicy: packet_only` and still runs in its own visible native Session under the Session-first policy.
-- `persistent` requires `contextPolicy: checkpoint_delta` and a native Session that can be resumed across controller turns.
-- Lifecycle controls context retention; runtime visibility is controlled separately by `runtimeSelectionPolicy`.
-- Use `lane_lifecycle` only when the user explicitly asks to restore managed-subagent behavior for a task.
-
-Steps, lanes, dispatch attempts and Sessions are different objects. Use the smallest useful set of professional responsibilities, not one Session per action or checkpoint. Prefer a continuing `persistent` Session for related execution and correction work, and a separate continuing reviewer where independent review is required. Serial lanes may reuse a compatible idle Session; a new revision requires fresh evidence/attempt identity, not automatically a new conversation. Read `references/dispatch-and-recovery.md` before reuse. A one-turn task may justify isolation, but turn count alone neither requires nor forbids a Session. Before adding one, state the isolation, parallelism or context benefit and why reuse is unsuitable; this is a controller decision, not another user confirmation form.
+- For a bounded job use `ephemeral` + `packet_only`. Auto prefers
+  `managed_agent_worker`. For an isolated review use fresh context
+  (`fork_context: false`), no creator history. Check the delivered packet.
+- For ongoing direct collaboration use `persistent` + `checkpoint_delta`.
+  Use `native_thread_lane` for this or an expressly visible assignment.
+  Only native workers require a resolved project and explicit task-scoped
+  visible-conversation authorization (`nativeThreadUserApproved: true`).
+  Retain its source and scope. Calling KY-TASK alone does not grant it.
+  `native_session_required` stays binding when selected.
+- Keep `KY-TASK00` as controller. Set `workerRequired: true` for independent
+  lanes. A read-only review of an existing artifact can run alone, with the
+  exact approved input as an external input. Never invent a writer. For
+  managed production followed by required independent review, also set
+  `independentReviewRequired: true` to enforce current writer coverage.
+  A local check cannot stand in for missing independent evidence.
 
 Parallelism is dependency-driven:
 
@@ -75,7 +70,7 @@ Orchestration is a first-class control stage, not a side effect of lane order:
 - A missing worker runtime does not authorize fallback. Apply `references/working-agreement.md`; record an authorized policy change and its reason before changing execution mode.
 - Do not bind to a specific multi-agent plugin unless the user explicitly requests it and callable tools are available.
 - Do not ask the user which workers they want. Propose a role map from the task, materials, risks, tools, write boundaries, and acceptance criteria.
-- A background lane must callback to `KY-TASK00`; a final answer inside the background thread is not enough.
+- Record the actual callback or managed result and verify its source and deliverable version.
 
 ## Controller Workflow
 
@@ -83,36 +78,12 @@ This is the distributed execution workflow, after mode and authority have been
 resolved through `references/working-agreement.md`. Direct work does not need
 project discovery or a full lane graph merely to satisfy this template.
 
-1. Confirm the locked contract or produce a compact controller contract.
-2. Resolve project affinity:
-   - call `list_projects`;
-   - inherit the controller's saved `projectId`, or resolve one deterministic path match;
-   - lock `targetProjectId`, optional `targetProjectPath`, and `projectResolutionSource`;
-   - stop for user selection when no unique saved project exists.
-3. Compile work orchestration:
-   - define the one semantic owner and the primary path;
-   - classify prerequisite, supporting, primary, and verification work;
-   - derive dependencies from artifact/decision/sample consumption;
-   - state a reason for every serial edge and identify the parallel waves/join points;
-   - match capability requirements per lane;
-   - run `task_controller_plan_orchestration` with `orchestrationPolicy: strict` and fix all blockers.
-4. Choose execution mode:
-   - `single-thread lanes`: current thread runs each lane sequentially.
-   - `distributed`: visible native Session workers produce lane artifacts.
-5. Create the accepted lane map.
-6. For each lane, state:
-   - input
-   - output
-   - write boundary
-   - forbidden actions
-   - pass gate
-   - `dependsOn`
-7. Call `task_controller_ready_lanes`; atomically claim each selected lane with `task_controller_claim_dispatch` before host creation.
-8. For each newly admitted attempt (`creationAction: create`), first check for a compatible idle Session; create one with `target.type: project` and the locked `projectId` only when reuse is unsuitable. Reconcile repeated/uncertain claims without creating or messaging again blindly.
-9. Verify project affinity, then register the actual thread with its `claimId`, `requestId`, `projectId`, and `projectEnvironment`. Admit the whole available frontier before waiting.
-10. Wait on the batch together; record callbacks and lane checkpoints as workers finish.
-11. Refill freed capacity from the newly ready frontier.
-12. Final review checks project affinity, source lineage, user path, write boundary, stale-version contamination, and acceptance cases.
+Use the accepted contract and dependency graph. For native workers resolve the
+saved project and authorization before initialization. For each independent
+lane use [dispatch and recovery](dispatch-and-recovery.md) to claim, register
+the actual worker, verify and record its result. Continue ready work within the
+usage limits. Check the final artifact against the original purpose, agreed
+scope and actual producer and reviewer evidence.
 
 ## Decomposition and continuity
 
@@ -136,7 +107,7 @@ python3 scripts/task_controller_state.py ready-lanes --state /tmp/controller.jso
 python3 scripts/task_controller_state.py next-lane --state /tmp/controller.json
 ```
 
-`task_controller_init` accepts `contract`, either `lanes` or explicit `laneDefinitions`, and `executionPolicy`. Lane definitions can lock `workerLifecycle`, `contextPolicy`, `runtimePreference`, and `dependsOn`. The policy locks `splitRequirement`, `mode`, `eligibleRuntimes`, `downgradeReason`, `requiredWorkerLanes`, `independentReviewRequired`, `runtimeSelectionPolicy`, `nativeThreadUserApproved`, `maxParallelWorkers`, `projectAffinityPolicy`, `projectlessUserApproved`, `targetProjectId`, `targetProjectPath`, and `projectResolutionSource`. Mandatory work with an eligible real runtime cannot initialize as `direct` or `sequential_lanes`; a no-runtime fallback requires an explicit downgrade reason. Under the Session-first policy, distributed native initialization also fails until a saved project is resolved.
+`task_controller_init` accepts `contract`, either `lanes` or explicit `laneDefinitions`, and `executionPolicy`. Lane definitions can lock `workerLifecycle`, `contextPolicy`, `runtimePreference`, and `dependsOn`. The policy locks `splitRequirement`, `mode`, `eligibleRuntimes`, `downgradeReason`, `requiredWorkerLanes`, `independentReviewRequired`, `runtimeSelectionPolicy`, `nativeThreadUserApproved`, `maxParallelWorkers`, `projectAffinityPolicy`, `projectlessUserApproved`, `targetProjectId`, `targetProjectPath`, and `projectResolutionSource`. Mandatory work with an eligible real runtime cannot initialize as `direct` or `sequential_lanes`; a no-runtime fallback requires an explicit downgrade reason. Under strict project affinity, native initialization also fails until a saved project is resolved.
 
 Prepare the JSON files above from the actual approved contract, not a fixed role template. For any new composite lane map, use `plan-orchestration` first. It returns parallel waves, justified serial edges, join points, semantic ownership, handoff blockers, and lane-level capability routes without dispatching workers. New initialization defaults to strict even when fields are missing; it never silently opts into legacy. Missing or blank declarations must be supplied. Existing states remain readable; a deliberate old-contract import must explicitly set `orchestrationPolicy: legacy`.
 
@@ -252,7 +223,7 @@ Worker registration is incomplete unless it includes:
 - the pre-creation `claimId` for independent workers in new strict states.
 - `controllerThreadId` and `replyToThreadId`: native `active_message_required` workers must use the real user-facing controller thread id. Managed workers may leave them empty or use a stable logical controller identifier such as `KY-TASK00`; a logical identifier must not be represented as a native thread id.
 - `callbackExpected: true`.
-- `callbackModeExpected`: `active_message_required` under the native Session policy; `managed_result_collected` only under an explicit managed-worker override.
+- `callbackModeExpected`: normally `active_message_required` for native Sessions, `managed_result_collected` for managed agents.
 - `toolProfile`, describing the worker's expected tool surface.
 - for `approved-target` workers, a `credentialPolicy` that names required credentials/scopes, optional credentials/scopes, and safe fallback behavior.
 - `threadToolCheck`, recording the worker capability check. It may describe managed-agent availability even though the historical field name says "thread".

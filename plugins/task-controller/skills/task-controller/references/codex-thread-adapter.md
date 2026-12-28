@@ -1,6 +1,6 @@
 # Codex Thread Adapter
 
-Use this reference for every distributed lane under the default `native_session_required` policy.
+Use this adapter only for native Session lanes, including those in mixed tasks.
 
 ## Boundary
 
@@ -19,7 +19,7 @@ KY-TASK bundles the adapter contract around those host tools:
 
 This keeps thread ownership visible to the user and avoids hiding desktop app actions inside a local plugin server.
 
-Both `ephemeral` and `persistent` distributed lanes use visible native Session tasks in this installation. Ephemeral workers use `packet_only`; persistent workers use `checkpoint_delta`.
+A native Session may be ephemeral or persistent. Match context policy to lifecycle.
 
 Native dispatch requires:
 
@@ -32,7 +32,7 @@ Recheck current model/reasoning policy for both creation and reuse.
 
 - lane `contextPolicy: packet_only | checkpoint_delta` matching its lifecycle;
 - `executionPolicy.nativeThreadUserApproved: true`.
-- `executionPolicy.runtimeSelectionPolicy: native_session_required`.
+- an authorized native lane under `lane_lifecycle` or a locked `native_session_required` task.
 - `executionPolicy.projectAffinityPolicy: inherit_or_resolve_required`.
 - non-empty `executionPolicy.targetProjectId` and `projectResolutionSource`.
 
@@ -142,7 +142,7 @@ a real `threadId`. Keep the original claim occupied until setup yields an actual
 thread, or reconcile and release only after confirming no task was created or
 that it stopped. A timed-out create call is not permission to create again.
 
-Under this Session-first policy, every distributed lane enters this native dispatch flow. A managed worker is invalid unless the user explicitly overrides the task to `runtimeSelectionPolicy: lane_lifecycle`.
+Preserve an explicitly requested Session. Do not substitute a managed worker for that assignment.
 
 ## Callback Recovery
 
@@ -160,7 +160,7 @@ This is the exact failure KY-TASK must prevent: worker work completed, but the c
 If native host thread tools are unavailable:
 
 - Stop the distributed execution and report the exact missing capability.
-- Offer `lane_lifecycle` or `sequential-lanes` only as an explicit user-approved policy change; do not apply either automatically.
+- If the requested Session is blocked, explain the specific need and ask only for the missing authorization.
 - External-write lanes must not pretend to be native worker lanes.
 - If the user explicitly required real split conversations, stop and report the missing host capability.
 - If the user accepts a fallback, record:

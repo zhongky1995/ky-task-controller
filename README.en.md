@@ -1,6 +1,6 @@
 # KY-TASK Controller
 
-Version 0.10.0 adds [version checks for selected local file handoffs](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs) in existing `workflow_only` tasks. Ordinary direct work needs no state file. See [current delivery](plugins/task-controller/skills/task-controller/references/current-delivery.md) for coverage and limits.
+Version 0.11.0 supports mixed managed agents and authorized project Sessions. It retains [version checks for selected local file handoffs](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs) in existing `workflow_only` tasks. Ordinary direct work needs no state file. See [current delivery](plugins/task-controller/skills/task-controller/references/current-delivery.md) for coverage and limits.
 
 [中文](README.md) · [MIT License](LICENSE)
 
@@ -18,7 +18,7 @@ KY-TASK addresses those failure modes with:
 - front-loaded bounded research and continuous authorized execution across internal quality checkpoints, with user input reserved for consequential choices and actual permission/approval gates;
 - explicit goals, boundaries, deliverables, and acceptance gates;
 - first-class work orchestration that separates decomposition, parallel/serial planning, per-lane capability matching, and runtime selection;
-- visible native Codex Sessions for distributed work instead of silent Sub Agent fallback;
+- managed subagents for bounded independent work and authorized project Sessions for ongoing collaboration;
 - responsibility-based Session reuse: checkpoints and dispatch attempts are not conversations; related serial execution/rework and independent review reuse compatible idle Sessions with fresh attempt identities and current evidence, without a fixed team size;
 - dependency-aware concurrency with no total lane cap, four workers by default, and an explicit per-task ceiling of ten;
 - atomic pre-creation dispatch claims, admission checks at registration, one current attempt per lane, and reconciliation of uncertain creation or still-running superseded workers;
@@ -38,7 +38,7 @@ Work decomposition and dispatch are separate decisions. A single deliverable can
 
 The open-source distribution contains no standing user approval, account credentials, local project paths, or conversation history.
 
-Distributed work defaults to `native_session_required` and `inherit_or_resolve_required`. Set `nativeThreadUserApproved: true` only for an explicit user request for visible worker conversations or ongoing conversation coordination, not generic execution approval. Retain valid task-scoped authority without repeated confirmation. Host restrictions take precedence; missing permission, project resolution or native tools block the affected dispatch rather than silently selecting Sub Agents or projectless Sessions.
+Distributed work defaults to `lane_lifecycle`. Use a separate non-author for independent review and a fresh, non-forked context for blind reading. Set `nativeThreadUserApproved: true` only with explicit task-scoped authority for visible conversations. Native Sessions require a resolved project. Preserve existing runtime commitments and report blocked reviews as such.
 
 Continuation and recovery restore outcome, ownership and authority before the next action. A small follow-up does not dissolve existing controller/worker separation. Recovery checks related decisions, not just the last offending action; acceptance compares actual host activity and artifact evidence with the agreement. The plugin cannot intercept calls outside its protocol. Report [multi-turn behavioral evaluation](plugins/task-controller/skills/task-controller/evals/controller-continuity.md) separately from deterministic state tests.
 

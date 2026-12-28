@@ -1877,9 +1877,9 @@ def normalize_execution_policy(raw: dict[str, Any], lanes: list[dict[str, Any]])
         fail(f"requiredWorkerLanes reference missing lanes: {', '.join(missing)}")
     defaults = load_runtime_defaults()
     independent_review = bool(raw.get("independentReviewRequired", False))
-    native_approved = bool(
-        raw.get("nativeThreadUserApproved", defaults.get("nativeThreadUserApproved", False))
-    )
+    native_approved = raw.get("nativeThreadUserApproved", defaults.get("nativeThreadUserApproved", False))
+    if not isinstance(native_approved, bool):
+        fail("nativeThreadUserApproved must be a boolean.")
     selection_policy = raw.get(
         "runtimeSelectionPolicy", defaults.get("runtimeSelectionPolicy", "lane_lifecycle")
     )
@@ -1948,6 +1948,7 @@ def normalize_execution_policy(raw: dict[str, Any], lanes: list[dict[str, Any]])
         and bool(project_scoped_runtime_ids)
         and (
             selection_policy == "native_session_required"
+            or set(eligible) <= project_scoped_runtime_ids
             or any(
                 lane.get("workerLifecycle") == "persistent"
                 or lane.get("runtimePreference") in project_scoped_runtime_ids
@@ -1980,6 +1981,8 @@ def normalize_execution_policy(raw: dict[str, Any], lanes: list[dict[str, Any]])
     if independent_review:
         if not implementation_lanes or not review_lanes:
             fail("independentReviewRequired needs implementation and review lanes.")
+        if not is_distributed_mode(mode):
+            fail("independentReviewRequired requires mode=distributed and separate workers.")
         required_lanes = list(dict.fromkeys(required_lanes + implementation_lanes + review_lanes))
     if is_distributed_mode(mode) and not eligible:
         fail("distributed execution requires at least one eligible worker runtime.")
@@ -3396,9 +3399,18 @@ def register_worker(args: argparse.Namespace) -> None:
     if write_boundary == "approved-target" and (not tool_profile or not credential_policy):
         fail("approved-target workers require non-empty toolProfile and credentialPolicy.")
     reviews_worker_ids = parse_csv(args.reviews_worker_ids)
-    if runtime_handle and (lane.get("kind") == "review" or lane.get("writeBoundary") == "review-only"):
-        if any(worker.get("runtimeHandle") == runtime_handle
-               and worker.get("writeBoundary") == "approved-target" for worker in workers):
+    if is_artifact_review_lane(lane) or write_boundary == "review-only" or lane["kind"] in DECISION_REVIEW_KINDS:
+        if is_independent_runtime and runtime_handle in {controller_thread_id, reply_to_thread_id}:
+            fail("Review worker must use an independent runtime identity, distinct from the controller.")
+        if is_independent_runtime and lifecycle == "ephemeral" and lane.get("contextPolicy") != "packet_only":
+            fail("An ephemeral review requires isolated packet_only context.")
+        # A new attempt ID cannot erase authorship, even after supersession.
+        producers = {item["name"] for item in state["lanes"]
+                     if item["kind"] == "implementation" or item.get("semanticOwner")
+                     or item.get("semanticAuthority") in {"implement", "define-and-implement"}}
+        if runtime_handle and any(worker.get("runtimeHandle") == runtime_handle
+               and (worker.get("writeBoundary") in {"approved-target", "draft-file"}
+                    or worker.get("lane") in producers) for worker in workers):
             fail("Review worker must use an independent runtime identity; prior writer history cannot be reset by a new attempt.")
     if is_artifact_review_lane(lane):
         writer_workers = review_subject_workers(state, lane["name"])
