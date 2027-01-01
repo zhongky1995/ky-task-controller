@@ -327,7 +327,7 @@ const availableCapabilitySchema = {
       properties: {
         id: { type: "string", minLength: 1 },
         name: { type: "string" },
-        status: { type: "string", default: "active" },
+        status: { type: "string", default: "active", description: "Only active entries can be selected. Use runtimeAvailability for host availability." },
         capabilityType: { type: "string" },
         domains: { type: "array", items: { type: "string" } },
         triggers: { type: "array", items: { type: "string" } },
@@ -763,10 +763,10 @@ const tools = [
   {
     name: "task_controller_status",
     title: "KY-TASK: Read State",
-    description: "Read state and current delivery. Use summaryOnly on continuation to restore owners, intent, scope, open issues and file freshness. V1 requires migration.",
+    description: "Read state and delivery. Use summaryOnly to restore work or overview for a compact Markdown board of recorded scope, dependencies, sample, actual assignments and blockers. V1 requires migration.",
     inputSchema: {
       type: "object",
-      properties: { summaryOnly: { type: "boolean", default: false }, observedContributions, statePath: { type: "string" } },
+      properties: { summaryOnly: { type: "boolean", default: false }, overview: { type: "boolean", default: false }, observedContributions, statePath: { type: "string" } },
       required: ["statePath"],
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -893,7 +893,7 @@ const tools = [
   {
     name: "task_controller_register_worker",
     title: "KY-TASK: Register Worker",
-    description: "Bind a created worker to its revision and reserved dispatch claim. Enforces one current attempt per lane and worker capacity even for legacy registrations. New strict states require claimId for independent workers.",
+    description: "Bind an existing worker. For a background agent use laneRuntime=managed_agent_worker, runtimeHandle, requestId, threadToolCheck and task. Graphs use packetId + packetDigest instead of task/prompt. Strict independent dispatches also need the reserved claimId. On parameter errors retry registration with the same worker and claim. Do not dispatch again.",
     inputSchema: {
       type: "object",
       properties: {
@@ -909,13 +909,13 @@ const tools = [
           minLength: 1,
           description: "Managed agent id, or the exact threadId for native_thread_lane.",
         },
-        requestId: { type: "string", default: "" },
+        requestId: { type: "string", minLength: 1, description: "Required for independent workers. Reuse the requestId reserved before creation." },
         claimId: { type: "string", description: "claimId returned before host task creation; required for new strict independent dispatches." },
         contractRevision: { type: "integer", minimum: 1 },
         contractDigest: { type: "string", default: "" },
         deliverableFingerprint: { type: "string", default: "" },
-        controllerThreadId: { type: "string", default: "" },
-        replyToThreadId: { type: "string", default: "" },
+        controllerThreadId: { type: "string", description: "Required with replyToThreadId for native active_message_required (the native default)." },
+        replyToThreadId: { type: "string", description: "Actual reply destination for native active_message_required." },
         projectTargetType: {
           type: "string",
           enum: ["project", "projectless"],
@@ -932,34 +932,48 @@ const tools = [
           description: "Project thread environment passed to create_thread: local or worktree.",
         },
         lane: { type: "string" },
-        laneRuntime: { type: "string", enum: LANE_RUNTIMES, default: "single_thread_section" },
-        task: { type: "string", default: "" },
-        prompt: { type: "string", default: "" },
-        packetId: { type: "string", default: "" },
-        packetDigest: { type: "string", default: "" },
-        toolProfile: { type: "string", default: "" },
-        credentialPolicy: { type: "string", default: "" },
-        threadToolCheck: { type: "string", default: "" },
+        laneRuntime: { type: "string", enum: LANE_RUNTIMES, description: "Actual host runtime. Omit only for legacy single_thread_section." },
+        task: { type: "string", minLength: 1, description: "Required outside graph orchestration. Graph workers derive task and prompt from the packet." },
+        prompt: { type: "string", description: "Optional outside graphs only." },
+        packetId: { type: "string", description: "Graph only: current lane packetId, paired with packetDigest." },
+        packetDigest: { type: "string", description: "Graph only: exact digest of the dispatched packet." },
+        toolProfile: { type: "string", description: "Required for approved-target." },
+        credentialPolicy: { type: "string", description: "Required for approved-target." },
+        threadToolCheck: { type: "string", minLength: 1, description: "Required for every independent worker, including managed agents. Report the actual host tool availability or creation result." },
         writeBoundary: { type: "string", enum: WRITE_BOUNDARIES },
         reviewsWorkerIds: { type: "array", items: { type: "string" }, default: [] },
         callbackExpected: { type: "boolean", default: true },
-        callbackModeExpected: { type: "string", enum: CALLBACK_EXPECTED, default: "" },
+        callbackModeExpected: { type: "string", enum: CALLBACK_EXPECTED, description: "Defaults to managed_result_collected for managed agents and active_message_required for native threads." },
       },
       required: ["statePath", "workerId", "lane"],
+      additionalProperties: false,
+      anyOf: [{ required: ["task"] }, { required: ["packetId", "packetDigest"] }],
       allOf: [
         {
-          if: {
-            properties: { laneRuntime: { const: "native_thread_lane" } },
-            required: ["laneRuntime"],
-          },
-          then: { required: ["threadId", "runtimeHandle"] },
+          if: { properties: { laneRuntime: { enum: TRUE_WORKER_RUNTIMES } }, required: ["laneRuntime"] },
+          then: { required: ["runtimeHandle", "requestId", "threadToolCheck"], properties: { callbackExpected: { const: true } } },
         },
         {
           if: {
             properties: { laneRuntime: { const: "native_thread_lane" } },
             required: ["laneRuntime"],
           },
-          then: { required: ["projectTargetType"] },
+          then: { required: ["threadId", "runtimeHandle", "projectTargetType"] },
+        },
+        {
+          if: {
+            properties: { laneRuntime: { const: "native_thread_lane" }, callbackModeExpected: { enum: ["", "active_message_required"] } },
+            required: ["laneRuntime"],
+          },
+          then: { required: ["controllerThreadId", "replyToThreadId"] },
+        },
+        {
+          if: { anyOf: [{ required: ["runtimeHandle"] }, { required: ["threadId"] }, { required: ["threadToolCheck"] }] },
+          then: { required: ["laneRuntime"] },
+        },
+        {
+          if: { properties: { writeBoundary: { const: "approved-target" } }, required: ["writeBoundary"] },
+          then: { required: ["toolProfile", "credentialPolicy"] },
         },
         {
           if: {
@@ -1126,7 +1140,7 @@ const tools = [
   {
     name: "task_controller_record_callback",
     title: "KY-TASK: Record Callback",
-    description: "Record a current-revision callback. For marked workflow_only files, supply actual input and output versions in artifactManifest. In structured-v1 graph work, approved-target callbacks must cite dispatched operation receipt IDs and ledger-backed verification results; free-text evidence and writeReceipt are legacy-only.",
+    description: "Record a current-revision callback with workerId or requestId, fromLane, gateDecision and callbackModeObserved. Graphs require the registered packetId and packetDigest. For marked workflow_only files supply actual versions in artifactManifest. Structured-v1 approved-target passes require operationReceiptIds and ledger-backed verification results; writeReceipt is legacy-only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1139,14 +1153,14 @@ const tools = [
         packetId: { type: "string", default: "" },
         packetDigest: { type: "string", default: "" },
         messageType: { type: "string", enum: ["completion", "blocker", "review_request", "fix_request", "approved"], default: "completion" },
-        fromLane: { type: "string" },
-        artifact: { type: "string", default: "" },
+        fromLane: { type: "string", minLength: 1, description: "Exact lane recorded at worker registration." },
+        artifact: { type: "string", description: "Required for pass unless already recorded on the worker." },
         keyFindings: { type: "string", default: "" },
         evidence: { type: "string", default: "" },
         risks: { type: "string", default: "" },
-        gateDecision: { type: "string", enum: ["pass", "needs-work", "blocked"], default: "pass" },
+        gateDecision: { type: "string", enum: ["pass", "needs-work", "blocked"], description: "Set explicitly. Omission implies pass for legacy completions. Use blocked for a blocker." },
         nextRecommendation: { type: "string", default: "" },
-        callbackModeObserved: { type: "string", enum: CALLBACK_OBSERVED, default: "" },
+        callbackModeObserved: { type: "string", enum: CALLBACK_OBSERVED, description: "Actual delivery mode, e.g. managed_result_collected for a collected background result." },
         artifactManifest: { type: "array", minItems: 1, items: artifactManifestItemSchema, default: [] },
         checkResults: { type: "array", items: checkResultSchema, default: [] },
         writeReceipt: writeReceiptSchema,
@@ -1320,6 +1334,71 @@ const tools = [
   },
 ];
 
+// Direct tools/call clients may skip JSON Schema validation. Diagnose bad names
+// without forwarding aliases or guessing a worker identity, check or decision.
+function validateWorkerCall(name, args) {
+  const registering = name === "task_controller_register_worker";
+  const schema = tools.find((tool) => tool.name === name).inputSchema;
+  const hints = registering
+    ? { runtime: "laneRuntime", callbackMode: "callbackModeExpected" }
+    : { lane: "fromLane", decision: "gateDecision", callbackMode: "callbackModeObserved" };
+  const errors = [];
+  const present = (key) => typeof args[key] === "string" && args[key].trim() !== "";
+  const required = [...schema.required];
+  for (const [key, value] of Object.entries(args)) {
+    const field = schema.properties[key];
+    if (!Object.hasOwn(schema.properties, key)) {
+      errors.push(Object.hasOwn(hints, key) ? `remove ${key} and use only ${hints[key]}` : `unknown field ${key}`);
+    } else if (field.enum && !field.enum.includes(value)) {
+      errors.push(`${key} must be one of ${field.enum.filter(Boolean).join(", ")}`);
+    } else if (field.type === "integer" && (!Number.isSafeInteger(value) || value < field.minimum)) {
+      errors.push(`${key} must be a positive integer`);
+    } else if (["string", "boolean"].includes(field.type) && typeof value !== field.type) {
+      errors.push(`${key} must be a ${field.type}`);
+    } else if (field.type === "array" && !Array.isArray(value)) {
+      errors.push(`${key} must be an array`);
+    }
+  }
+  const packet = present("packetId") || present("packetDigest");
+  if (packet) required.push("packetId", "packetDigest");
+  if (registering) {
+    // A misspelled runtime is only a diagnostic hint, never a fallback.
+    const runtime = args.laneRuntime || args.runtime;
+    const profile = RUNTIME_PROFILE_REGISTRY.profiles.find((p) => p.runtimeId === runtime);
+    const host = ["runtimeHandle", "threadId", "claimId", "threadToolCheck"].some(present)
+      || (args.callbackModeExpected || args.callbackMode) === "managed_result_collected";
+    if (!present("laneRuntime") && host && !args.runtime) {
+      errors.push("specify laneRuntime (managed_agent_worker for background agents, native_thread_lane for threads)");
+    }
+    if (profile?.independent || (!LANE_RUNTIMES.includes(runtime) && host)) {
+      required.push("runtimeHandle", "requestId", "threadToolCheck");
+      if (args.callbackExpected === false) errors.push("independent workers require callbackExpected=true");
+    }
+    if (runtime === "native_thread_lane") required.push("threadId", "projectTargetType");
+    const mode = args.callbackModeExpected || args.callbackMode || profile?.defaultCallbackMode;
+    if (profile?.requiresThreadRouting && mode === "active_message_required") {
+      required.push("controllerThreadId", "replyToThreadId");
+    }
+    if (args.projectTargetType === "project") required.push("projectId", "projectEnvironment");
+    if (args.writeBoundary === "approved-target") required.push("toolProfile", "credentialPolicy");
+    if (packet && (present("task") || present("prompt"))) errors.push("packet_task_override_forbidden: omit task and prompt");
+    if (!packet && !present("task")) errors.push("provide task, or packetId + packetDigest for a graph");
+  } else {
+    if (!present("workerId") && !present("requestId")) errors.push("provide workerId or requestId");
+    else if ("workerId" in args && "requestId" in args) required.push("workerId", "requestId");
+    if (["blocker", "fix_request"].includes(args.messageType) && (!args.gateDecision || args.gateDecision === "pass")) {
+      errors.push("use an explicit non-pass gateDecision for blocker or fix_request");
+    }
+  }
+  const missing = required.filter((key) => !present(key));
+  if (missing.length) errors.push(`missing non-empty ${missing.join(", ")}`);
+  if (missing.includes("threadToolCheck")) errors.push("report the actual host tool check in threadToolCheck");
+  if (errors.length) {
+    if (registering) errors.push("retry registration with the same worker and reserved claimId if applicable; do not dispatch again");
+    throw new Error(errors.join("; "));
+  }
+}
+
 async function handleToolCall(id, params) {
   const name = params?.name;
   const args = params?.arguments ?? {};
@@ -1469,6 +1548,7 @@ async function handleToolCall(id, params) {
   }
   if (name === "task_controller_status") {
     if (args.summaryOnly === true) argv.push("--summary-only");
+    if (args.overview === true) argv.push("--overview");
     toolResult(id, "status", args.statePath, argv);
     return;
   }
@@ -1543,6 +1623,7 @@ async function handleToolCall(id, params) {
     return;
   }
   if (name === "task_controller_register_worker") {
+    validateWorkerCall(name, args);
     argv.push("--worker-id", requireString(args.workerId, "workerId"));
     argv.push("--lane", requireString(args.lane, "lane"));
     pushString(argv, "--task", args.task);
@@ -1646,6 +1727,7 @@ async function handleToolCall(id, params) {
     return;
   }
   if (name === "task_controller_record_callback") {
+    validateWorkerCall(name, args);
     pushString(argv, "--worker-id", args.workerId);
     pushString(argv, "--request-id", args.requestId);
     pushInteger(argv, "--contract-revision", args.contractRevision);

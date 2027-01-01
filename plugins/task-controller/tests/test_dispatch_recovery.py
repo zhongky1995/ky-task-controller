@@ -68,6 +68,25 @@ class DispatchRecoveryTests(unittest.TestCase):
         self.command("record-callback", "--worker-id", worker, "--from-lane", name, "--artifact", "synthetic-" + name, "--gate-decision", "pass", "--callback-mode-observed", "active_message")
         self.command("complete-lane", "--lane", name, "--artifact", "synthetic-" + name)
 
+    def test_review_board_is_read_only_and_claim_preserves_identity_fields(self):
+        review = lane("review", role="verification", authority="verify", depends=[],
+                      capability="reader", boundary="review-only")
+        self.command("init", "--goal", "Review a draft", "--lane-definitions", json.dumps([review]),
+                     "--active-capability-ids", "reader", "--runtime-availability", '{"reader":true}',
+                     "--execution-policy", '{"mode":"distributed","eligibleRuntimes":["managed_agent_worker"]}')
+        claim = self.claim("review", "r")
+        template = claim["registration"]
+        self.assertEqual("managed_agent_worker", template["arguments"]["laneRuntime"])
+        self.assertEqual(claim["claimId"], template["arguments"]["claimId"])
+        self.assertEqual(review["purpose"], template["arguments"]["task"])
+        self.assertEqual({"workerId", "runtimeHandle", "threadToolCheck"}, set(template["supply"]))
+        before = self.state.read_bytes()
+        view = self.command("status", "--overview")
+        self.assertEqual("review-only", view["scope"])
+        self.assertIn("待登记 1", view["overview"])
+        self.assertIn("未登记执行者", view["overview"])
+        self.assertEqual(before, self.state.read_bytes())
+
     def test_mixed_dispatch_preserves_visible_owner_and_isolates_short_review(self):
         tasks = [
             dict(lane("design", role="primary", authority="define", owner=True, depends=[],

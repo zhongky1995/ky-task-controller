@@ -386,7 +386,7 @@ def route_lane_capabilities(
                 continue
             available, reason = _runtime_available(capability, runtime_availability)
             if capability.get("status", "active") != "active" or not available:
-                missing.append({"id": requirement, "reason": reason or f"capability status is {capability.get('status')}"})
+                missing.append({"id": requirement, "reason": reason or f"capability status is {capability.get('status')}, expected active. Report actual host availability in runtimeAvailability."})
                 continue
             selected.append({
                 "id": requirement,
@@ -585,8 +585,20 @@ def compile_orchestration_plan(
             item = {"code": "capability_unavailable", "lane": route["lane"], "missing": route["missing"]}
             (blockers if policy == "strict" else warnings).append(item)
         elif route["status"] in {"unbound", "suggested"} and by_name[route["lane"]]["workerRequired"]:
-            item = {"code": "capability_unbound", "lane": route["lane"]}
+            item = {"code": "capability_unbound", "lane": route["lane"],
+                    "reason": "Bind capabilityRequirements to exact availableCapabilities IDs and verify host availability."}
             (blockers if policy == "strict" else warnings).append(item)
+
+    # Offer choices only for genuinely parallel, disjoint production work.
+    for wave in wave_names:
+        drafts = [by_name[name] for name in wave if by_name[name]["writeBoundary"] == "draft-file"
+                  and by_name[name]["semanticAuthority"] in {"define", "implement"}
+                  and by_name[name]["handoffRisk"] != "high"
+                  and not by_name[name]["workerRequired"] and by_name[name]["writeTargets"]]
+        targets = [target for draft in drafts for target in draft["writeTargets"]]
+        if len(drafts) > 1 and len(targets) == len(set(targets)):
+            warnings.append({"code": "parallel_drafts", "lanes": [draft["name"] for draft in drafts],
+                             "reason": "Consider splitting independent drafts after a representative sample. Keep one integration owner."})
 
     primary_effort = sum(lane["estimatedEffort"] for lane in lanes if lane["contributionRole"] == "primary")
     supporting_effort = sum(lane["estimatedEffort"] for lane in lanes if lane["contributionRole"] == "supporting")

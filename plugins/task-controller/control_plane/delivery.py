@@ -246,6 +246,86 @@ def delivery_report(state, workers, observed=None):
             "blockers": blockers, "warnings": warnings}
 
 
+def management_view(state, workers, report, frontier, sample_issues):
+    """Read-only projection of this revision. Never infer participation from a plan."""
+    def cell(value):
+        text = " ".join(str(value or "").split())
+        text = text[:115] + "…" if len(text) > 116 else text
+        return re.sub(r"([\\|`*<>\[\]])", r"\\\1", text) or "—"
+
+    lanes = state["lanes"]
+    by_lane = defaultdict(list)
+    for worker in workers:
+        by_lane[worker["lane"]].append(worker)
+    pending = {c["lane"] for c in frontier["pendingDispatchClaims"]}
+    blocked = {item["lane"]: item["blockers"] for item in frontier["blockedLanes"]}
+    deferred = {item["name"] for item in frontier["deferredReadyLanes"]}
+    reviews_only = bool(lanes) and all(l.get("contributionRole") == "verification"
+                                      or l.get("writeBoundary") == "review-only" for l in lanes)
+    done = {l["name"] for l in lanes if l["status"] == "done" and l["validForRevision"] == state["contractRevision"]}
+    count = len(done)
+    runtime = {"managed_agent_worker": "后台", "native_thread_lane": "独立会话", "single_thread_section": "主会话"}
+    labels = {"pending": "待开始", "running": "进行中", "needs-work": "需修订", "blocked": "受阻",
+              "done": "已完成", "stale": "需重验", "pass": "通过"}
+    lines = [f"**{cell(state['goal'])}**", "",
+             f"已登记环节 {count}/{len(lanes)} 完成 · 执行中 {frontier['activeWorkers']} · 待登记 {frontier['reservedDispatches']} · 并发上限 {frontier['maxParallelWorkers']}"]
+    if reviews_only:
+        lines.append("仅覆盖审阅，生产、修订和交付进度未纳入此记录。")
+    sample = (state.get("contractSpec") or {}).get("sampleGate", {})
+    if sample.get("required") and state.get("enforcementMode") == "semantic_strict":
+        outcome = "尚未通过" if sample_issues else "已通过"
+        lines.append(f"样稿检查 {cell(sample['lane'])} {outcome} · 适用范围 {cell('、'.join(sample['blocks']))}")
+    lines.extend(["", "| 工作 | 依赖 | 计划 | 实际参与及回传 | 进展 | 产物或阻塞 |", "|---|---|---|---|---|---|"])
+    for lane in lanes:
+        name = lane["name"]
+        assigned = by_lane[name]
+        planned = runtime.get(lane.get("recommendedRuntime"), "待确定") if lane["workerRequired"] else "可直接做"
+        participants = "、".join(f"{runtime.get(w['laneRuntime'], w['laneRuntime'])} {w['workerId']} "
+                                f"{labels.get(w['decision'], w['decision']) if w.get('callbackReceived') else '待回传'}"
+                                for w in assigned)
+        status = labels.get(lane["status"], lane["status"])
+        deps = lane.get("effectiveDependsOn", lane.get("dependsOn")) or []
+        waiting = [dep for dep in deps if dep not in done]
+        issues = blocked.get(name, [])
+        if name in pending:
+            status = "已占位，待核对"
+        elif any(w["status"] in {"blocked", "needs-work"} for w in assigned):
+            status = "受阻" if any(w["status"] == "blocked" for w in assigned) else "需修订"
+        elif name in blocked and not assigned and lane["status"] == "pending":
+            status = "等待上游" if waiting else "等待核验"
+        elif name in deferred and lane["workerRequired"]:
+            status = "等待名额"
+        elif lane["status"] == "running" and assigned and all(w.get("callbackReceived") for w in assigned):
+            status = "已回传，待收口"
+        item = lane.get("artifact") or lane.get("notes") or next(
+            (w["artifact"] for w in assigned if w.get("artifact")), "")
+        if not item and lane.get("outputContracts"):
+            item = "预期 " + "、".join(lane["outputContracts"])
+        if waiting and issues:
+            detail = "等待 " + "、".join(waiting)
+        elif issues and not assigned and lane["status"] == "pending":
+            detail = issues[0]
+        else:
+            detail = item or (issues[0] if issues else "")
+        if not participants and not lane["workerRequired"] and lane["status"] == "done":
+            participants = "直接完成（无独立回传）"
+        row = [name, "、".join(deps),
+               planned, participants or "未登记执行者", status, detail]
+        lines.append("| " + " | ".join(map(cell, row)) + " |")
+    other = [*report["blockers"]]
+    if sample.get("lane") in done:
+        other.extend(sample_issues)
+    other.extend(f"未确认停止 {w['workerId']}" for w in frontier["stoppingWorkers"])
+    other.extend(f"待纠偏 {e['reason']}" for e in state.get("correctionEvents", []) if e.get("status") == "open" and e.get("reason"))
+    if count == len(lanes):
+        other.extend(frontier["finalizationBlockers"])
+    lines.extend(f"- {cell(message)}" for message in dict.fromkeys(other))
+    next_action = ((state.get("inquiry") or {}).get("current") or {}).get("nextAction")
+    if next_action:
+        lines.extend(["", f"下一步 · {cell(next_action)}"])
+    return {"scope": "review-only" if reviews_only else "recorded-work", "overview": "\n".join(lines)}
+
+
 def continuation(state, workers, report):
     spec = state.get("contractSpec") or {}
     inquiry = (state.get("inquiry") or {}).get("current") or {}

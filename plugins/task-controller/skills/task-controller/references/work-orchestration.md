@@ -4,6 +4,37 @@ Use this reference to compile or revise a multi-lane plan after the task
 boundary is known and before worker runtime selection. A direct task can have
 several dependent decisions without needing a formal execution graph.
 
+## When work repeats
+
+Find the parts that share a decision and those needing distinct solutions.
+A group can own its complete output, or a specialist can produce a shared
+component. Compare independent production with tool access, total cost,
+handoff loss and the risk of repeating a mistake. Keep shared writes under
+one owner. A common target limits concurrent writes, not independent drafts.
+Use disjoint `draft-file` targets for separable drafts. The `parallel_drafts`
+hint is advisory. Check real capacity before choosing workers.
+
+Before scaling an uncertain pattern, test a representative result and a
+contrasting case against the intended use. Look at the combined output.
+For example, a tutorial and a troubleshooting card can share typography but
+need different sequences of actions. If both are equally convincing after
+swapping their illustrations, revisit how the visuals carry meaning. Fix
+the shared decision, retry the affected case, then expand within its scope.
+Reuse accepted work. Sample the next batch for drift or formulaic repetition.
+
+Use existing dependencies for the affected batch. A delegated sample review
+uses `intermediate-artifact` and consumes the sample, never future work.
+In strict contracts use the existing `sampleGate` for named quality criteria.
+Human approval remains separate. A check of one variant cannot clear an
+untested family. Avoid another checkpoint for predictable mechanical copies.
+
+Cover the real outcome in the plan, including local work, integration and
+delivery. A bounded reviewer assignment may have its own scope. In that case
+keep the rest on the existing management view and identify the review as
+partial. On a new contribution update the same view with observed participation.
+Use `task_controller_status(overview=true)` for a read-only table of registered
+work. Show relevant changes to the user, without publishing internal IDs.
+
 ## The Four Separate Decisions
 
 Do not collapse these decisions into one role list:

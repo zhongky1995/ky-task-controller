@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+
+- Consider independent draft production and validate representative work before scaling.
+- Show scope, dependencies, sample checks and actual participation in an optional status view.
+- Return registration fields with managed claims and diagnose incomplete worker calls together.
+
 ## 0.11.0
 
 - Choose managed agents or authorized project Sessions per assignment. Keep locked policies and usage limits.

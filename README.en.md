@@ -1,6 +1,6 @@
 # KY-TASK Controller
 
-Version 0.11.0 supports mixed managed agents and authorized project Sessions. It retains [version checks for selected local file handoffs](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs) in existing `workflow_only` tasks. Ordinary direct work needs no state file. See [current delivery](plugins/task-controller/skills/task-controller/references/current-delivery.md) for coverage and limits.
+Version 0.12.0 supports mixed managed agents and authorized project Sessions. Test representative samples before scaling independent production. Use `task_controller_status` with `overview: true` for recorded scope, dependencies, participation and blockers. It retains [version checks for selected local file handoffs](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs) in existing `workflow_only` tasks. Ordinary direct work needs no state file. See [current delivery](plugins/task-controller/skills/task-controller/references/current-delivery.md) for coverage and limits.
 
 [中文](README.md) · [MIT License](LICENSE)
 
