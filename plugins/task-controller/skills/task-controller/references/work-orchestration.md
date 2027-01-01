@@ -4,6 +4,22 @@ Use this reference to compile or revise a multi-lane plan after the task
 boundary is known and before worker runtime selection. A direct task can have
 several dependent decisions without needing a formal execution graph.
 
+Show the current outcome, owners, dependencies and integrated check before
+substantive execution. Use the existing board or a short message. For example,
+a shared interface can unblock two parallel builds. Integration consumes both
+outputs and a real user-path check establishes whether they work together.
+
+In a managed plan include material controller work with `kind: controller`,
+`workerRequired: false` and normal dependencies. A local item can be ready
+even when all worker slots are full. Complete it with evidence, without
+claiming a worker. Keep required independent reviews and protected writes on
+their authorized lanes. A semantic owner defines the result and may differ
+from the people doing the work.
+
+Use `task_controller_status(overview=true)` for the registered scope. Show
+which work is planned, actually assigned or verified. Supplement a partial
+record in the same view. Distinguish a finished review from a finished project.
+
 ## When work repeats
 
 Find the parts that share a decision and those needing distinct solutions.
@@ -27,13 +43,6 @@ uses `intermediate-artifact` and consumes the sample, never future work.
 In strict contracts use the existing `sampleGate` for named quality criteria.
 Human approval remains separate. A check of one variant cannot clear an
 untested family. Avoid another checkpoint for predictable mechanical copies.
-
-Cover the real outcome in the plan, including local work, integration and
-delivery. A bounded reviewer assignment may have its own scope. In that case
-keep the rest on the existing management view and identify the review as
-partial. On a new contribution update the same view with observed participation.
-Use `task_controller_status(overview=true)` for a read-only table of registered
-work. Show relevant changes to the user, without publishing internal IDs.
 
 ## The Four Separate Decisions
 

@@ -13,6 +13,7 @@ import tempfile
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime, timezone
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,7 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from control_plane.delivery import (
-    continuation, delivery_report, evidence_issues, file_contracts, handoff_check, management_view,
+    continuation, controller_work, delivery_report, evidence_issues, file_contracts, handoff_check, management_view,
     handoff_manifest, weakened_commitments,
 )
 from control_plane.blueprint import compile_blueprint, validate_blueprint
@@ -679,6 +680,7 @@ def compile_blueprint_command(args: argparse.Namespace) -> None:
     lane_definitions = load_json_value(args.lane_definitions)
     if not isinstance(lane_definitions, list):
         fail("laneDefinitions must be a JSON array.")
+    validate_worker_options(lane_definitions)
     _, compiled = compile_task_blueprint(load_json_value(args.task_blueprint), lane_definitions)
     print(json.dumps(compiled, ensure_ascii=False, indent=2))
 
@@ -719,8 +721,26 @@ def available_capability_catalog(value: str) -> list[dict[str, Any]]:
     return result
 
 
+def validate_worker_options(definitions):
+    """Reject malformed worker flags before a new assignment can become a self-check."""
+    for item in definitions if isinstance(definitions, list) else ():
+        if not isinstance(item, dict):
+            continue
+        for fields in (item, item.get("metadata")):
+            if not isinstance(fields, dict):
+                continue
+            # Preserve extension metadata. Diagnose near-miss keys, never auto-correct intent.
+            flags = ("workerRequired", "workerLifecycle")
+            for key in fields.keys() - set(flags):
+                if get_close_matches(key, flags, n=1, cutoff=0.86):
+                    fail(f"Unknown worker option {key}. Check workerRequired or workerLifecycle.")
+            if "workerRequired" in fields and not isinstance(fields["workerRequired"], bool):
+                fail("workerRequired must be a boolean.")
+
+
 def plan_orchestration_command(args: argparse.Namespace) -> None:
     lanes = load_json_value(args.lane_definitions)
+    validate_worker_options(lanes)
     runtime_availability = load_json_value(args.runtime_availability)
     if not isinstance(runtime_availability, dict) or not all(
         isinstance(value, bool) for value in runtime_availability.values()
@@ -1779,6 +1799,12 @@ def recommended_runtime(
     )
 
 
+def declared_context(definition):
+    metadata = definition.get("metadata")
+    default = metadata.get("contextPolicy", "") if isinstance(metadata, dict) else ""
+    return definition.get("contextPolicy", default)
+
+
 def normalize_lane_definitions(
     lane_names: list[str], lane_definitions: list[dict[str, Any]] | None, revision: int
 ) -> list[dict[str, Any]]:
@@ -1809,8 +1835,8 @@ def normalize_lane_definitions(
                         definition.get("workerRequired", metadata.get("workerRequired", False))
                     ),
                     write_boundary=definition.get("writeBoundary", ""),
-                    worker_lifecycle=definition.get("workerLifecycle", "ephemeral"),
-                    context_policy=definition.get("contextPolicy", ""),
+                    worker_lifecycle=lane_value("workerLifecycle", "ephemeral"),
+                    context_policy=declared_context(definition),
                     runtime_preference=definition.get("runtimePreference", "auto"),
                     depends_on=depends_on,
                     purpose=lane_value("purpose", ""),
@@ -1848,7 +1874,26 @@ def normalize_lane_definitions(
     return lanes
 
 
-def normalize_execution_policy(raw: dict[str, Any], lanes: list[dict[str, Any]]) -> dict[str, Any]:
+def plan_continuing_assignment(lane, *, explicit_context):
+    # Only for newly planned work. Never change an existing worker or grant permission.
+    if (lane["continuityRequired"] and lane["workerRequired"]
+            and lane["runtimePreference"] in ("auto", "native_thread_lane")):
+        if explicit_context and lane["contextPolicy"] == "packet_only":
+            fail("Explicit packet_only isolation conflicts with a continuing Session. Recheck this assignment before dispatch.")
+        lane["workerLifecycle"] = "persistent"
+        lane["contextPolicy"] = "checkpoint_delta"
+
+
+SESSION_PERMISSION_GAP = (
+    "Visible project Session requires nativeThreadUserApproved=true. Check existing scoped permission. "
+    "If missing, ask the user once for the affected work before dispatch. "
+    "Keep unrelated authorized work moving. Never infer approval from a phase change."
+)
+
+
+def normalize_execution_policy(
+    raw: dict[str, Any], lanes: list[dict[str, Any]], *, explicit_contexts: set[str]
+) -> dict[str, Any]:
     if not isinstance(raw, dict):
         fail("executionPolicy must be an object.")
     split_requirement = raw.get("splitRequirement", "none")
@@ -1930,6 +1975,20 @@ def normalize_execution_policy(raw: dict[str, Any], lanes: list[dict[str, Any]])
         fail(f"Unsupported projectResolutionSource: {project_resolution_source}")
     if target_project_id and not project_resolution_source:
         fail("targetProjectId requires a non-empty projectResolutionSource.")
+    implementation_lanes = [lane["name"] for lane in lanes if lane["kind"] == "implementation"
+                            or lane.get("writeBoundary") == "approved-target"
+                            or lane.get("semanticAuthority") in {"implement", "define-and-implement"}]
+    review_lanes = [lane["name"] for lane in lanes if is_artifact_review_lane(lane)]
+    if independent_review:
+        if not implementation_lanes or not review_lanes:
+            fail("independentReviewRequired needs implementation and review lanes.")
+        if not is_distributed_mode(mode):
+            fail("independentReviewRequired requires mode=distributed and separate workers.")
+        required_lanes = list(dict.fromkeys(required_lanes + implementation_lanes + review_lanes))
+    for lane in lanes:
+        if lane["name"] in required_lanes or distributed_worker_required(mode, lane):
+            lane["workerRequired"] = True
+        plan_continuing_assignment(lane, explicit_context=lane["name"] in explicit_contexts)
     approved_runtimes = approved_runtime_ids(
         {"nativeThreadUserApproved": native_approved}
     )
@@ -1975,17 +2034,9 @@ def normalize_execution_policy(raw: dict[str, Any], lanes: list[dict[str, Any]])
         fail(
             "Projectless Session dispatch requires explicit projectlessUserApproved=true."
         )
-    implementation_lanes = [lane["name"] for lane in lanes if lane["kind"] == "implementation"
-                            or lane.get("writeBoundary") == "approved-target"
-                            or lane.get("semanticAuthority") in {"implement", "define-and-implement"}]
-    review_lanes = [lane["name"] for lane in lanes if is_artifact_review_lane(lane)]
-    if independent_review:
-        if not implementation_lanes or not review_lanes:
-            fail("independentReviewRequired needs implementation and review lanes.")
-        if not is_distributed_mode(mode):
-            fail("independentReviewRequired requires mode=distributed and separate workers.")
-        required_lanes = list(dict.fromkeys(required_lanes + implementation_lanes + review_lanes))
     if is_distributed_mode(mode) and not eligible:
+        if not native_approved and any(l["workerLifecycle"] == "persistent" for l in lanes):
+            fail(SESSION_PERMISSION_GAP)
         fail("distributed execution requires at least one eligible worker runtime.")
     if is_distributed_mode(mode) and not required_lanes:
         required_lanes = [lane["name"] for lane in lanes if lane.get("workerRequired")]
@@ -2039,6 +2090,9 @@ def apply_runtime_selection(policy: dict[str, Any], lanes: list[dict[str, Any]])
     selection_policy = policy["runtimeSelectionPolicy"]
     mode = policy["mode"]
     for lane in lanes:
+        if controller_work(lane):
+            lane["recommendedRuntime"] = "single_thread_section"
+            continue
         lane["recommendedRuntime"] = recommended_runtime(
             lane,
             eligible,
@@ -2055,11 +2109,16 @@ def apply_runtime_selection(policy: dict[str, Any], lanes: list[dict[str, Any]])
             and lane["workerRequired"]
             and not lane["recommendedRuntime"]
         ):
+            if not native_approved and (
+                lane["workerLifecycle"] == "persistent" or lane["runtimePreference"] == "native_thread_lane"
+                or selection_policy == "native_session_required"
+            ):
+                fail(f"Lane {lane['name']} ({selection_policy}): {SESSION_PERMISSION_GAP}")
             if lane["workerLifecycle"] == "persistent":
                 fail(
                     f"Lane {lane['name']} is persistent and requires an eligible, "
-                    "approved runtime profile with supportsPersistent=true; the current "
-                    "profile is native_thread_lane with nativeThreadUserApproved=true."
+                    "approved runtime profile with supportsPersistent=true. Check availability "
+                    "and the current eligibleRuntimes before reusing an earlier phase policy."
                 )
             if selection_policy == "native_session_required":
                 fail(
@@ -2466,6 +2525,11 @@ def evaluate_gate(
                 warnings.append(mode_warning)
         if is_artifact_review_lane(lane) and state["executionPolicy"].get("independentReviewRequired"):
             blockers.extend(review_coverage_blockers(state, lane["name"], lane_workers))
+    if target_index < len(lanes):
+        target = lanes[target_index]
+        if (target.get("kind") in DECISION_REVIEW_KINDS and not controller_work(target)
+                and not review_subject_workers(state, target["name"])):
+            blockers.append(DECISION_SUBJECT_REQUIRED)
     if require_target_worker and not include_target_workers and target_index < len(lanes):
         target = lanes[target_index]
         target_workers = [
@@ -2577,6 +2641,7 @@ def init(args: argparse.Namespace) -> None:
         else:
             lane_definitions = projected
     lane_names = parse_csv(args.lanes) or DEFAULT_LANES
+    validate_worker_options(lane_definitions)
     lanes = normalize_lane_definitions(lane_names, lane_definitions, 1)
     policy_raw = (
         load_json_value(args.execution_policy)
@@ -2637,7 +2702,9 @@ def init(args: argparse.Namespace) -> None:
             ),
         )
     )
-    policy = normalize_execution_policy(policy_raw, lanes)
+    # Preserve the distinction between an implicit ephemeral default and explicit isolation.
+    explicit_contexts = {d["name"].strip() for d in (lane_definitions or []) if declared_context(d)}
+    policy = normalize_execution_policy(policy_raw, lanes, explicit_contexts=explicit_contexts)
     # New states use the declared/default policy. Compatibility is an explicit
     # opt-in for new imports, never inferred from an incomplete new plan.
     if policy["orchestrationPolicy"] != "strict":
@@ -2871,8 +2938,11 @@ def dispatch_frontier(state: dict[str, Any]) -> dict[str, Any]:
             ready.append(lane)
         else:
             blocked.append({"lane": lane["name"], "blockers": guard["blockers"]})
-    selected = ready[:available_slots]
-    coordination_lanes = list(dict.fromkeys([worker.get("lane", "") for worker in active] + [lane["name"] for lane in selected]))
+    # Local work still obeys all upstream gates, but never competes for a worker slot.
+    workers = [lane for lane in ready if not controller_work(lane)]
+    admitted = [lane["name"] for lane in workers[:available_slots]]
+    selected = [lane for lane in ready if controller_work(lane) or lane["name"] in admitted]
+    coordination_lanes = list(dict.fromkeys([worker.get("lane", "") for worker in active] + admitted))
     wait_lane_batches = [
         coordination_lanes[index : index + MAX_WAIT_TARGETS_PER_CALL]
         for index in range(0, len(coordination_lanes), MAX_WAIT_TARGETS_PER_CALL)
@@ -2892,7 +2962,7 @@ def dispatch_frontier(state: dict[str, Any]) -> dict[str, Any]:
         "status": status_value,
         **slots,
         "readyLanes": selected,
-        "deferredReadyLanes": ready[available_slots:],
+        "deferredReadyLanes": workers[available_slots:],
         "blockedLanes": blocked,
         "pendingDispatchClaims": claims,
         "stoppingWorkers": [
@@ -2979,6 +3049,12 @@ def insert_lane(args: argparse.Namespace) -> None:
     lane_name = require_nonempty(args.lane, "lane")
     if any(lane.get("name") == lane_name for lane in lanes):
         fail(f"Lane already exists: {lane_name}")
+    # Claims bind the entire plan digest. Keep registration possible until host creation resolves.
+    pending = reserved_claims(state)
+    if pending:
+        names = ", ".join(claim["lane"] for claim in pending)
+        fail(f"dispatch_in_progress: register or reconcile pending dispatch claims for {names} "
+             "before inserting a lane. Keep the original claim and do not dispatch again.")
     if args.before and args.after:
         fail("Use only one of --before or --after.")
     if args.status != "pending" or args.artifact or args.decision:
@@ -3064,8 +3140,11 @@ def insert_lane(args: argparse.Namespace) -> None:
                 f"Lane {lane_name} dependencies must exist before its insertion point: "
                 + ", ".join(missing_or_future)
             )
-    if distributed_worker_required(state["executionPolicy"].get("mode", ""), lane):
+    policy = state["executionPolicy"]
+    if (distributed_worker_required(policy.get("mode", ""), lane)
+            or (policy.get("independentReviewRequired") and is_artifact_review_lane(lane))):
         lane["workerRequired"] = True
+    plan_continuing_assignment(lane, explicit_context=bool(args.context_policy))
     lanes.insert(index, lane)
     invalidate_finalization(state, f"lane inserted: {lane_name}")
     if lane["workerRequired"]:
@@ -3165,6 +3244,12 @@ def packet_lane_boundary(packet: dict[str, Any]) -> str:
     return "read-only" if boundary == "none" else boundary
 
 
+DECISION_SUBJECT_REQUIRED = (
+    "Decision review requires a completed current-revision dependency worker. "
+    "For standalone analysis of existing materials use a read-only research assignment."
+)
+
+
 def claim_dispatch(args: argparse.Namespace) -> None:
     """Reserve capacity before calling a host's non-idempotent task creation tool."""
     path = Path(args.state).expanduser()
@@ -3183,6 +3268,8 @@ def claim_dispatch(args: argparse.Namespace) -> None:
         guard = evaluate_gate(state, lane["name"], require_target_worker=False)
         if not guard["allowed"]:
             fail("upstream_gate_blocked: " + "; ".join(guard["blockers"]))
+        if controller_work(lane):
+            fail("controller_work: complete this local assignment directly. No worker slot is needed.")
         if state.get("executionPolicy", {}).get("orchestrationPolicy") == "strict":
             if lane.get("capabilityRouteStatus") != "bound" or not lane.get("capabilityBindings"):
                 fail("capability_unbound: choose exact lane capabilities before dispatch")
@@ -3458,7 +3545,7 @@ def register_worker(args: argparse.Namespace) -> None:
         unknown = sorted(set(reviews_worker_ids) - known_ids)
         missing = sorted(known_ids - set(reviews_worker_ids))
         if not known_ids:
-            fail("Decision review requires a completed current-revision dependency worker.")
+            fail(DECISION_SUBJECT_REQUIRED)
         if unknown:
             fail(f"reviewsWorkerIds reference non-current decision-review subjects: {', '.join(unknown)}")
         if missing:

@@ -10,19 +10,25 @@ Before dispatching revisions, identify what the user wants to improve and which 
 
 On continuation, correction, or handoff, restore the current outcome, controller/worker responsibilities, runtime agreement and authority before choosing the next action. A small follow-up does not silently turn an established controller into the implementation owner. Read `references/working-agreement.md` for these transitions and when actual actions disagree with the recorded workflow. Use existing contract, inquiry and worker records; do not create another mandatory form or confirmation phase.
 
-Select each worker by the accepted scope and host authority. Use only verified,
-permitted runtimes in `eligibleRuntimes`. The default `lane_lifecycle` supports
-a mix within the same task. Keep explicit choices and existing assignments.
+For new work, re-evaluate the actual deliverable, capabilities and duration
+before choosing verified, authorized `eligibleRuntimes`. A pilot's temporary
+workers or agent-only list do not determine a production plan. Preserve locked
+choices and real owners. The default `lane_lifecycle` permits a mix.
 
 - For a bounded job use `ephemeral` + `packet_only`. Auto prefers
   `managed_agent_worker`. For an isolated review use fresh context
   (`fork_context: false`), no creator history. Check the delivered packet.
 - For ongoing direct collaboration use `persistent` + `checkpoint_delta`.
-  Use `native_thread_lane` for this or an expressly visible assignment.
+  For a new required worker on auto, `continuityRequired: true` selects this
+  lifecycle. Use `native_thread_lane` for it or an expressly visible assignment.
   Only native workers require a resolved project and explicit task-scoped
   visible-conversation authorization (`nativeThreadUserApproved: true`).
-  Retain its source and scope. Calling KY-TASK alone does not grant it.
-  `native_session_required` stays binding when selected.
+  Ask for missing scope before locking the plan. Record the user's answer
+  and project. Calling KY-TASK alone grants no permission. Keep
+  `native_session_required` binding. If a completed phase has an incompatible
+  locked policy, retain its record and reference accepted outputs in the
+  next authorized phase on the same board. Never restart pending work to
+  bypass a lock, discard evidence or renew a budget.
 - Keep `KY-TASK00` as controller. Set `workerRequired: true` for independent
   lanes. A read-only review of an existing artifact can run alone, with the
   exact approved input as an external input. Never invent a writer. For
@@ -36,7 +42,7 @@ Parallelism is dependency-driven:
 - `dependsOn: []` means the lane is immediately eligible to run beside other ready lanes.
 - Lanes that share a write target must be serialized by dependencies; independent read/research/design lanes should not be serialized merely by list order.
 - Missing `dependsOn` is accepted only for legacy states and preserves the historical ordered-lane chain.
-- Total Lane count is not capped. Dispatch the full ready frontier, up to `maxParallelWorkers` (distribution default: 4; explicit task maximum: 10), before waiting for any worker.
+- Dispatch ready workers within `maxParallelWorkers` (default 4, maximum 10). Ready controller work runs locally without a reservation.
 - If nine or ten Sessions are active, keep them all active and coordinate waits in stable batches of at most eight targets per host wait call.
 
 Orchestration is a first-class control stage, not a side effect of lane order:

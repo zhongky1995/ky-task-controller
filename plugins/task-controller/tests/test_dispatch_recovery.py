@@ -68,6 +68,72 @@ class DispatchRecoveryTests(unittest.TestCase):
         self.command("record-callback", "--worker-id", worker, "--from-lane", name, "--artifact", "synthetic-" + name, "--gate-decision", "pass", "--callback-mode-observed", "active_message")
         self.command("complete-lane", "--lane", name, "--artifact", "synthetic-" + name)
 
+    def test_controller_work_is_visible_without_spending_worker_capacity(self):
+        design = dict(lane("contract", role="primary", authority="define", owner=True,
+                           depends=[], capability="reader"), kind="controller", workerRequired=False)
+        analysis = lane("research", role="prerequisite", authority="constrain", depends=[], capability="reader")
+        delivery = dict(design, name="assemble", semanticOwner=False, semanticAuthority="implement",
+                        handoffRisk="low", handoffMode="artifact-contract",
+                        dependsOn=["research", "contract"], dependencyReasons={"contract": "scope", "research": "input"})
+        self.command("init", "--goal", "assemble", "--lane-definitions", json.dumps([design, analysis, delivery]),
+                     "--active-capability-ids", "reader", "--runtime-availability", '{"reader":true}',
+                     "--execution-policy", '{"mode":"distributed","eligibleRuntimes":["managed_agent_worker"],"maxParallelWorkers":1}')
+        ready = self.command("ready-lanes")
+        self.assertEqual(["contract", "research"], [item["name"] for item in ready["readyLanes"]])
+        self.assertEqual([["research"]], ready["waitCoordination"]["laneBatches"])
+        self.reject("controller_work", "claim-dispatch", "--lane", "contract", "--request-id", "self")
+        self.claim("research", "read")
+        self.assertEqual(["contract"], [item["name"] for item in self.command("ready-lanes")["readyLanes"]])
+        before = self.command("status", "--overview")["overview"]
+        self.assertIn("主会话 | 无需派单 | 待开始", before)
+        self.assertIn("等待上游", before)
+        self.command("complete-lane", "--lane", "contract", "--artifact", "scope")
+        view = self.command("status", "--overview")["overview"]
+        self.assertIn("主会话完成", view)
+        self.assertIn("等待 research", view)
+        self.assertIn("1/3", view)
+        self.assertEqual([], self.command("status")["workers"])
+
+    def test_continuing_owner_needs_scoped_permission_and_keeps_short_work_separate(self):
+        tasks = [dict(lane("author", role="primary", authority="define", owner=True,
+                           depends=[], capability="writer"), continuityRequired=True),
+                 lane("facts", role="prerequisite", authority="constrain", depends=[], capability="reader")]
+        policy = {"mode": "distributed", "eligibleRuntimes": ["managed_agent_worker"]}
+        args = ["init", "--goal", "delivery", "--lane-definitions", json.dumps(tasks),
+                "--active-capability-ids", "writer,reader", "--execution-policy"]
+        denied = self.run_command(*args, json.dumps(policy))
+        self.assertNotEqual(0, denied.returncode)
+        self.assertIn("ask the user", denied.stderr)
+        self.assertFalse(self.state.exists())
+        policy.update(nativeThreadUserApproved=True, targetProjectId="demo", projectResolutionSource="user_selected")
+        self.assertIn("eligibleRuntimes", self.run_command(*args, json.dumps(policy)).stderr)
+        policy["eligibleRuntimes"].append("native_thread_lane")
+        self.command(*args, json.dumps(policy))
+        summary = self.command("status", "--summary-only")
+        owner, short = summary["lanes"]
+        self.assertEqual(("persistent", "native_thread_lane"), (owner["workerLifecycle"], owner["recommendedRuntime"]))
+        self.assertEqual("managed_agent_worker", short["recommendedRuntime"])
+        self.assertEqual([], owner["workers"])
+        self.assertEqual("auto", owner["runtimePreference"])
+        self.assertIn("当前只列出外派工作", self.command("status", "--overview")["overview"])
+
+    def test_continuity_does_not_broaden_isolated_context_or_require_local_sessions(self):
+        isolated = {"name": "check", "contextPolicy": "packet_only", "continuityRequired": True,
+                    "workerRequired": True}
+        denied = self.run_command("init", "--goal", "scope", "--lane-definitions", json.dumps([isolated]))
+        self.assertIn("packet_only isolation", denied.stderr)
+        local = {"name": "edit", "kind": "controller", "continuityRequired": True}
+        state = self.command("init", "--goal", "small edit", "--lane-definitions", json.dumps([local]))
+        self.assertFalse(state["lanes"][0]["workerRequired"])
+        self.assertEqual("single_thread_section", state["lanes"][0]["recommendedRuntime"])
+
+    def test_decision_review_requires_a_subject_before_host_creation(self):
+        review = dict(lane("inspect", role="prerequisite", authority="constrain", depends=[],
+                           capability="reader", boundary="review-only"), kind="decision-review")
+        self.init_native(definitions=[review])
+        self.reject("completed current-revision dependency worker", "claim-dispatch", "--lane", "inspect",
+                    "--request-id", "first")
+
     def test_review_board_is_read_only_and_claim_preserves_identity_fields(self):
         review = lane("review", role="verification", authority="verify", depends=[],
                       capability="reader", boundary="review-only")

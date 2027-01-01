@@ -7,13 +7,15 @@ Use for initial routing, continuation, correction, recovery or handoff.
 This is the maintained source for mode selection. Other references specify how
 to implement the selected mode, not additional reasons to force a split.
 
-1. Restore an existing agreement before applying initial routing. Continue its
-   ownership/runtime boundaries; a smaller next step is not a mode reset.
+1. Restore the actual assignment, the user's instructions and authorization
+   scope. Keep these for an in-scope follow-up. A recommendation in a prior
+   plan alone does not assign an owner or commit later work to that runtime.
 2. For complex work, understand the decision or action the result must support.
    Use the proposed solution to identify the work, what each downstream choice
    consumes, and where to test the parts together. A single output file gives
-   no evidence for a particular number of workers. Reuse clear decisions as
-   the format changes. This reasoning can fit in the existing plan or message.
+   no evidence for a particular number of workers. Show the plan or its delta
+   before changing deliverables, scaffolding or dispatching. Include work the
+   controller will do. A short update is enough when the plan is already clear.
 3. Use `direct` for cohesive bounded work without an independent-worker requirement.
    Use `sequential-lanes` when one owner needs an upstream result to guide
    later work. Check that result before scaling dependent work. Neither mode
@@ -22,9 +24,11 @@ to implement the selected mode, not additional reasons to force a split.
    from parallel work. Account for context interference and repeated rework
    as well as handoffs. Reconsider the split when key judgments keep getting
    lost. Keep one owner for integration.
-5. Use a managed subagent for bounded independent work. Prefer an authorized
-   project Session for ongoing ownership or direct user collaboration.
-   Mix as useful. Preserve explicit runtime choices and valid task authority.
+5. Prefer a managed agent for bounded independent work and a project Session
+   for continuing ownership or direct user participation. On a change of
+   outcome, such as sample to production, revisit capability, lifecycle and
+   available runtimes for new work. Preserve actual assignments, valid user
+   decisions and budget limits. A short handoff can belong to a long-lived owner.
 
 For repeat production, compare parallel production with the handoff cost,
 shared tools, capacity, rework and loss of variety. Delegate useful production
@@ -119,10 +123,12 @@ generic “continue” preserves that scope but does not invent or expand it.
 
 For an authorized Session workflow, inspect compatible idle project Sessions
 before creating another; follow `dispatch-and-recovery.md`. Neither short task
-duration nor a correction is a reason to switch to a managed subagent. If the
-host disallows the agreed route or authority is missing, stop only the affected
-dispatch, state the exact issue and the minimal choice needed. Do not label a
-permission conflict as missing tools or silently reinterpret the agreement.
+duration nor a correction is a reason to switch to a managed subagent. When a visible Session is needed, check the scope first. If permission
+is missing, ask once for the related assignments, explaining who needs a
+continuing conversation and why. For example, “May I create project Sessions
+for the client and service owners and coordinate their follow-ups through
+integration?” Respect refusals. While awaiting an answer, continue unrelated
+authorized work. Report unavailable host capabilities separately.
 
 Before every create, resume or follow-up dispatch, check current applicable
 AGENTS instructions and host-supported model/reasoning options. Preserve explicit
