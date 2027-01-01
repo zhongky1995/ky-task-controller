@@ -27,3 +27,7 @@ jobs:
       - name: Run tests
         working-directory: plugins/task-controller
         run: python -m pytest -q
+      - name: Replay synthetic tasks through the local MCP server
+        run: |
+          python simulation/prepare.py "$RUNNER_TEMP/ky-simulation"
+          python simulation/check_ky.py --json "$RUNNER_TEMP/ky-results.json"

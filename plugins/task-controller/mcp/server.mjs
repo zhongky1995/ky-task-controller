@@ -260,7 +260,7 @@ const executionPolicySchema = {
     splitRequirement: { type: "string", enum: ["mandatory", "recommended", "none"], default: "none" },
     mode: { type: "string", enum: ["distributed", "multi_session", "sequential_lanes", "direct"], default: "direct" },
     eligibleRuntimes: {
-      type: "array",
+      type: "array", description: "Reassess usable, authorized runtimes for new work. Do not copy a previous trial candidate list.",
       items: { type: "string", enum: TRUE_WORKER_RUNTIMES },
       default: [],
     },
@@ -341,7 +341,7 @@ const availableCapabilitySchema = {
 
 const orchestrationLaneProperties = {
   name: { type: "string" },
-  kind: { type: "string" },
+  kind: { type: "string", description: "Use controller for main-session work with its own dependencies and outcome. Keep mandatory worker and write boundaries." },
   purpose: { type: "string", description: "The lane's actual professional job, not a generic step label." },
   contributionRole: { type: "string", enum: CONTRIBUTION_ROLES },
   semanticAuthority: { type: "string", enum: SEMANTIC_AUTHORITIES },
@@ -352,7 +352,7 @@ const orchestrationLaneProperties = {
   workerLifecycle: { type: "string", enum: WORKER_LIFECYCLES, default: "ephemeral" },
   contextPolicy: { type: "string", enum: CONTEXT_POLICIES },
   runtimePreference: { type: "string", enum: RUNTIME_PREFERENCES, default: "auto" },
-  continuityRequired: { type: "boolean", default: false },
+  continuityRequired: { type: "boolean", default: false, description: "For a required worker on auto, select a persistent project Session. Ask for scoped permission if missing." },
   dependsOn: {
     type: "array",
     items: { type: "string" },
@@ -662,7 +662,7 @@ const tools = [
   {
     name: "task_controller_plan_orchestration",
     title: "KY-TASK: Plan Work Orchestration",
-    description: "Read-only dependency and capability plan. Set workerRequired per lane before planning. Local checks cannot attest independent review. Planning does not dispatch workers.",
+    description: "Plan the full outcome before edits or dispatch. Include controller work, dependencies and integration. Review temporary choices on phase changes. Planning never dispatches or attests review.",
     inputSchema: {
       type: "object",
       properties: {
@@ -724,7 +724,7 @@ const tools = [
   {
     name: "task_controller_init",
     title: "KY-TASK: Initialize Schema-v2 State",
-    description: "Create schemaVersion 2 state with contract revision 1, execution policy, lanes, and worker gates.",
+    description: "Initialize v2 state after showing the current scope, owners and dependencies. Use the authorized runtime options for this phase.",
     inputSchema: {
       type: "object",
       properties: {
@@ -799,6 +799,7 @@ const tools = [
     description: "Complete a lane. Pass uses the same upstream/current-worker guard as gate-check and requires an artifact.",
     inputSchema: {
       type: "object",
+      additionalProperties: false,
       properties: {
         statePath: { type: "string" },
         lane: { type: "string" },
@@ -816,6 +817,7 @@ const tools = [
     description: "Insert a schema-v2 lane with kind, worker requirement, write boundary, and current revision validity.",
     inputSchema: {
       type: "object",
+      additionalProperties: false,
       properties: {
         statePath: { type: "string" },
         lane: { type: "string" },
@@ -1336,15 +1338,8 @@ const tools = [
 
 // Direct tools/call clients may skip JSON Schema validation. Diagnose bad names
 // without forwarding aliases or guessing a worker identity, check or decision.
-function validateWorkerCall(name, args) {
-  const registering = name === "task_controller_register_worker";
-  const schema = tools.find((tool) => tool.name === name).inputSchema;
-  const hints = registering
-    ? { runtime: "laneRuntime", callbackMode: "callbackModeExpected" }
-    : { lane: "fromLane", decision: "gateDecision", callbackMode: "callbackModeObserved" };
+function fieldErrors(schema, args, hints = {}) {
   const errors = [];
-  const present = (key) => typeof args[key] === "string" && args[key].trim() !== "";
-  const required = [...schema.required];
   for (const [key, value] of Object.entries(args)) {
     const field = schema.properties[key];
     if (!Object.hasOwn(schema.properties, key)) {
@@ -1359,6 +1354,18 @@ function validateWorkerCall(name, args) {
       errors.push(`${key} must be an array`);
     }
   }
+  return errors;
+}
+
+function validateWorkerCall(name, args) {
+  const registering = name === "task_controller_register_worker";
+  const schema = tools.find((tool) => tool.name === name).inputSchema;
+  const hints = registering
+    ? { runtime: "laneRuntime", callbackMode: "callbackModeExpected" }
+    : { lane: "fromLane", decision: "gateDecision", callbackMode: "callbackModeObserved" };
+  const errors = fieldErrors(schema, args, hints);
+  const present = (key) => typeof args[key] === "string" && args[key].trim() !== "";
+  const required = [...schema.required];
   const packet = present("packetId") || present("packetDigest");
   if (packet) required.push("packetId", "packetDigest");
   if (registering) {
@@ -1559,6 +1566,11 @@ async function handleToolCall(id, params) {
   if (name === "task_controller_ready_lanes") {
     toolResult(id, "ready-lanes", args.statePath);
     return;
+  }
+  if (name === "task_controller_complete_lane" || name === "task_controller_insert_lane") {
+    const schema = tools.find((tool) => tool.name === name).inputSchema;
+    const errors = fieldErrors(schema, args, { gateDecision: "decision" });
+    if (errors.length) throw new Error(errors.join("; "));
   }
   if (name === "task_controller_complete_lane") {
     argv.push("--lane", requireString(args.lane, "lane"));

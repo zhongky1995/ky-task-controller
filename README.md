@@ -8,7 +8,9 @@ KY-TASK 为 Codex Desktop 中的系统型开发与复杂项目提供持续总控
 
 ## 核心能力
 
-**0.12.0** 支持按任务混用后台子代理和项目内独立会话。批量制作时先用代表样稿验证共用做法，再按需要分组生产、统一整合。可在关键文件送评和采用前[核对交接版本](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs)。在已有 `workflow_only` 任务中，给需要核对的输入和输出标记 `file-sha256:<key>`。普通直接任务无需建档。
+**0.13.1** 修复完工结论、独立审阅、上下文隔离、并发登记和可派状态。维护者可用[独立模拟项目](simulation/README.md)离线复测。
+
+**0.13.0** 在复杂工作开始前展示整体分工与依赖，主会话承担的交付也纳入总览。转入新阶段时按协作需要重选执行方式，需要独立会话且尚未授权时主动询问。批量制作时先用代表样稿验证共用做法，再按需要分组生产、统一整合。可在关键文件送评和采用前[核对交接版本](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs)。在已有 `workflow_only` 任务中，给需要核对的输入和输出标记 `file-sha256:<key>`。普通直接任务无需建档。
 
 `task_controller_status` 用 `overview: true` 查看已登记工作的分工、依赖、回传和阻塞。仅登记审阅时会标明覆盖范围。用 `summaryOnly: true` 恢复负责人、关键判断、未决事项和交付版本。目录、格式转换及远端结果需按[当前交付与验收](plugins/task-controller/skills/task-controller/references/current-delivery.md)单独核对。
 

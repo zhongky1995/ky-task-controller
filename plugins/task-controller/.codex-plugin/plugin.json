@@ -1,6 +1,6 @@
 {
   "name": "task-controller",
-  "version": "0.12.0",
+  "version": "0.13.1",
   "description": "KY-TASK helps plan complex work, map dependencies, coordinate authorized execution and verify the integrated result.",
   "author": {
     "name": "Zhuanz"
@@ -10,7 +10,7 @@
   "interface": {
     "displayName": "KY-TASK",
     "shortDescription": "系统型开发与复杂项目的需求分析、任务拆解、调度和整体验证。",
-    "longDescription": "主会话按成果、依赖和成本选择分工。批量工作先验证代表样稿，管理总览呈现生产、审阅和交付的实际进展。保留独立审阅、派单核验、预算和授权。",
+    "longDescription": "先展示目标、依赖、主会话与协作者的分工，再执行和整体验证。阶段变化时重看协作方式，按授权使用项目会话或后台子代理。保留样稿验证、预算和派单核验。",
     "developerName": "Zhuanz",
     "category": "Productivity",
     "capabilities": [

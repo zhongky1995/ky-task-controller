@@ -466,7 +466,15 @@ def compile_orchestration_plan(
             if lane["dependencySource"] == "legacy-order":
                 warnings.append({"code": "legacy_order_dependency", "lane": lane["name"], "reason": "parallelism was not explicitly planned"})
 
+    if complex_plan and all(lane["workerRequired"] for lane in lanes) and any(
+        lane["semanticAuthority"] in {"implement", "define-and-implement"} for lane in lanes
+    ):
+        warnings.append({"code": "delegated_scope", "reason": "All work is delegated. Include any controller-owned deliverables, dependencies and integration in the shared plan."})
+
     for lane in lanes:
+        if lane["continuityRequired"] and lane["workerRequired"] and lane["workerLifecycle"] == "ephemeral":
+            warnings.append({"code": "check_continuity", "lane": lane["name"],
+                             "reason": "Recheck the current owner, lifecycle and scoped project Session permission before dispatch."})
         if not lane["workerRequired"] and (lane["kind"] == "review" or lane["semanticAuthority"] == "verify"):
             warnings.append({"code": "self_check_only", "lane": lane["name"],
                              "reason": "No separate reviewer required. For independent review set workerRequired and verify a distinct, isolated worker."})

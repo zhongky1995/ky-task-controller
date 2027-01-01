@@ -246,6 +246,13 @@ def delivery_report(state, workers, observed=None):
             "blockers": blockers, "warnings": warnings}
 
 
+def controller_work(lane):
+    """Only an explicit local assignment counts. Optional workers need not be local."""
+    return (lane.get("kind") == "controller" and not lane.get("workerRequired")
+            and lane.get("writeBoundary") != "approved-target"
+            and lane.get("runtimePreference", "auto") == "auto")
+
+
 def management_view(state, workers, report, frontier, sample_issues):
     """Read-only projection of this revision. Never infer participation from a plan."""
     def cell(value):
@@ -268,9 +275,11 @@ def management_view(state, workers, report, frontier, sample_issues):
     labels = {"pending": "待开始", "running": "进行中", "needs-work": "需修订", "blocked": "受阻",
               "done": "已完成", "stale": "需重验", "pass": "通过"}
     lines = [f"**{cell(state['goal'])}**", "",
-             f"已登记环节 {count}/{len(lanes)} 完成 · 执行中 {frontier['activeWorkers']} · 待登记 {frontier['reservedDispatches']} · 并发上限 {frontier['maxParallelWorkers']}"]
+             f"已登记环节 {count}/{len(lanes)} 完成 · 外派执行中 {frontier['activeWorkers']} · 待登记 {frontier['reservedDispatches']} · 并发上限 {frontier['maxParallelWorkers']}"]
     if reviews_only:
         lines.append("仅覆盖审阅，生产、修订和交付进度未纳入此记录。")
+    elif lanes and all(lane.get("workerRequired") for lane in lanes):
+        lines.append("当前只列出外派工作。如有主会话负责的交付或整合，请补入同一视图。")
     sample = (state.get("contractSpec") or {}).get("sampleGate", {})
     if sample.get("required") and state.get("enforcementMode") == "semantic_strict":
         outcome = "尚未通过" if sample_issues else "已通过"
@@ -280,6 +289,9 @@ def management_view(state, workers, report, frontier, sample_issues):
         name = lane["name"]
         assigned = by_lane[name]
         planned = runtime.get(lane.get("recommendedRuntime"), "待确定") if lane["workerRequired"] else "可直接做"
+        local = controller_work(lane)
+        if local:
+            planned = "主会话"
         participants = "、".join(f"{runtime.get(w['laneRuntime'], w['laneRuntime'])} {w['workerId']} "
                                 f"{labels.get(w['decision'], w['decision']) if w.get('callbackReceived') else '待回传'}"
                                 for w in assigned)
@@ -299,6 +311,8 @@ def management_view(state, workers, report, frontier, sample_issues):
             status = "已回传，待收口"
         item = lane.get("artifact") or lane.get("notes") or next(
             (w["artifact"] for w in assigned if w.get("artifact")), "")
+        if local and not item and not waiting and name not in done and lane.get("purpose"):
+            item = "计划 " + lane["purpose"]
         if not item and lane.get("outputContracts"):
             item = "预期 " + "、".join(lane["outputContracts"])
         if waiting and issues:
@@ -307,7 +321,9 @@ def management_view(state, workers, report, frontier, sample_issues):
             detail = issues[0]
         else:
             detail = item or (issues[0] if issues else "")
-        if not participants and not lane["workerRequired"] and lane["status"] == "done":
+        if local and not participants:
+            participants = "主会话完成" if name in done else "无需派单"
+        elif not participants and not lane["workerRequired"] and lane["status"] == "done":
             participants = "直接完成（无独立回传）"
         row = [name, "、".join(deps),
                planned, participants or "未登记执行者", status, detail]
@@ -341,14 +357,15 @@ def continuation(state, workers, report):
         "contractRevision": state.get("contractRevision"),
         "contractDigest": state.get("contractDigest"), "recordedFinalization": state.get("finalization"),
         "agreement": {k: policy.get(k) for k in ("mode", "targetProjectId", "targetProjectPath",
-                      "runtimeSelectionPolicy", "nativeThreadUserApproved", "independentReviewRequired")},
+                      "runtimeSelectionPolicy", "eligibleRuntimes", "nativeThreadUserApproved", "independentReviewRequired")},
         "deliverable": spec.get("deliverable"), "intentAnchors": spec.get("intentAnchors", []),
         "bindingDecisions": [d for d in spec.get("decisionLedger", []) if d.get("status") == "binding"],
         "acceptance": spec.get("acceptance", []), "preserve": spec.get("preserve", []),
         "forbidden": spec.get("forbidden", []), "allowedChanges": spec.get("allowedChanges", []),
         "writePolicy": spec.get("writePolicy"),
         "lanes": [{**{k: lane.get(k) for k in ("name", "semanticOwner", "writeBoundary", "status", "dependsOn",
-                                                "workerRequired", "recommendedRuntime")},
+                                                "kind", "workerRequired", "workerLifecycle", "continuityRequired",
+                                                "runtimePreference", "recommendedRuntime")},
                    "workers": owners[lane["name"]]} for lane in state.get("lanes", [])],
         "understanding": inquiry.get("understanding"), "nextAction": inquiry.get("nextAction"),
         "openQuestions": [q for q in inquiry.get("questions", []) if q.get("status") == "open" or

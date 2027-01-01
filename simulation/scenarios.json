@@ -1,0 +1,1475 @@
+[
+  {
+    "plan_fields": [
+      "laneDefinitions",
+      "activeCapabilityIds",
+      "availableCapabilities",
+      "runtimeAvailability",
+      "orchestrationPolicy"
+    ],
+    "plan_overrides": {
+      "orchestrationPolicy": "strict"
+    },
+    "init": {
+      "laneDefinitions": [
+        {
+          "name": "公共接口",
+          "kind": "controller",
+          "purpose": "总控依据原型和两个样例确定核心操作、消息格式、状态回报和异常恢复约定",
+          "semanticOwner": true,
+          "semanticAuthority": "define",
+          "contributionRole": "primary",
+          "workerRequired": false,
+          "writeBoundary": "draft-file",
+          "writeTargets": [
+            "candidate/api-v1"
+          ],
+          "dependsOn": [],
+          "dependencyReasons": {},
+          "externalInputs": [
+            "prototype",
+            "sample-evidence",
+            "user-scope"
+          ],
+          "inputContracts": [
+            "prototype",
+            "sample-evidence",
+            "user-scope"
+          ],
+          "outputContracts": [
+            "api-v1"
+          ],
+          "capabilityRequirements": [
+            "api-dev"
+          ],
+          "handoffRisk": "medium",
+          "handoffMode": "same-lane",
+          "handoffContract": {
+            "input": [],
+            "output": "api-v1",
+            "evidence": "同版本文件清单、摘要和测试记录"
+          },
+          "runtimePreference": "auto",
+          "continuityRequired": false,
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only"
+        },
+        {
+          "name": "客户端",
+          "kind": "implementation",
+          "purpose": "持续负责客户端操作和结果回显，按接口开发并自测",
+          "semanticOwner": false,
+          "semanticAuthority": "implement",
+          "contributionRole": "primary",
+          "workerRequired": true,
+          "writeBoundary": "approved-target",
+          "writeTargets": [
+            "demo-project/client"
+          ],
+          "dependsOn": [
+            "公共接口"
+          ],
+          "dependencyReasons": {
+            "公共接口": "需要公共接口交付的 api-v1 才能持续负责客户端操作和结果回显，按接口开发并自测"
+          },
+          "externalInputs": [],
+          "inputContracts": [
+            "api-v1"
+          ],
+          "outputContracts": [
+            "client-build"
+          ],
+          "capabilityRequirements": [
+            "client-dev"
+          ],
+          "handoffRisk": "medium",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "input": [
+              "api-v1"
+            ],
+            "output": "client-build",
+            "evidence": "同版本文件清单、摘要和测试记录"
+          },
+          "runtimePreference": "native_thread_lane",
+          "continuityRequired": true,
+          "workerLifecycle": "persistent",
+          "contextPolicy": "checkpoint_delta"
+        },
+        {
+          "name": "设备接入",
+          "kind": "implementation",
+          "purpose": "持续负责设备接入、指令执行和断连重连验证",
+          "semanticOwner": false,
+          "semanticAuthority": "implement",
+          "contributionRole": "primary",
+          "workerRequired": true,
+          "writeBoundary": "approved-target",
+          "writeTargets": [
+            "demo-project/device"
+          ],
+          "dependsOn": [
+            "公共接口"
+          ],
+          "dependencyReasons": {
+            "公共接口": "需要公共接口交付的 api-v1 才能持续负责设备接入、指令执行和断连重连验证"
+          },
+          "externalInputs": [],
+          "inputContracts": [
+            "api-v1"
+          ],
+          "outputContracts": [
+            "device-build"
+          ],
+          "capabilityRequirements": [
+            "device-dev"
+          ],
+          "handoffRisk": "medium",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "input": [
+              "api-v1"
+            ],
+            "output": "device-build",
+            "evidence": "同版本文件清单、摘要和测试记录"
+          },
+          "runtimePreference": "native_thread_lane",
+          "continuityRequired": true,
+          "workerLifecycle": "persistent",
+          "contextPolicy": "checkpoint_delta"
+        },
+        {
+          "name": "服务端",
+          "kind": "controller",
+          "purpose": "主会话编写完整服务端代码、测试及版本清单，负责所有实质修改",
+          "semanticOwner": false,
+          "semanticAuthority": "implement",
+          "contributionRole": "primary",
+          "workerRequired": false,
+          "writeBoundary": "draft-file",
+          "writeTargets": [
+            "candidate/service-source"
+          ],
+          "dependsOn": [
+            "公共接口"
+          ],
+          "dependencyReasons": {
+            "公共接口": "需要公共接口交付的 api-v1 才能主会话编写完整服务端代码、测试及版本清单，负责所有实质修改"
+          },
+          "externalInputs": [],
+          "inputContracts": [
+            "api-v1"
+          ],
+          "outputContracts": [
+            "service-source"
+          ],
+          "capabilityRequirements": [
+            "api-dev"
+          ],
+          "handoffRisk": "medium",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "input": [
+              "api-v1"
+            ],
+            "output": "service-source",
+            "evidence": "同版本文件清单、摘要和测试记录"
+          },
+          "runtimePreference": "auto",
+          "continuityRequired": false,
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only"
+        },
+        {
+          "name": "服务原样入库",
+          "kind": "implementation",
+          "purpose": "仅按总控版本清单原样写入服务目录并逐文件回读核验，差异退回主会话",
+          "semanticOwner": false,
+          "semanticAuthority": "implement",
+          "contributionRole": "primary",
+          "workerRequired": true,
+          "writeBoundary": "approved-target",
+          "writeTargets": [
+            "demo-project/service"
+          ],
+          "dependsOn": [
+            "服务端"
+          ],
+          "dependencyReasons": {
+            "服务端": "需要服务端交付的 service-source 才能仅按总控版本清单原样写入服务目录并逐文件回读核验，差异退回主会话"
+          },
+          "externalInputs": [],
+          "inputContracts": [
+            "service-source"
+          ],
+          "outputContracts": [
+            "service-build"
+          ],
+          "capabilityRequirements": [
+            "api-dev"
+          ],
+          "handoffRisk": "medium",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "input": [
+              "service-source"
+            ],
+            "output": "service-build",
+            "evidence": "同版本文件清单、摘要和测试记录"
+          },
+          "runtimePreference": "managed_agent_worker",
+          "continuityRequired": false,
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only"
+        },
+        {
+          "name": "最终联调",
+          "kind": "controller",
+          "purpose": "主会话从正式客户端联调服务与设备，核对执行、回显与断连恢复",
+          "semanticOwner": false,
+          "semanticAuthority": "verify",
+          "contributionRole": "verification",
+          "workerRequired": false,
+          "writeBoundary": "read-only",
+          "writeTargets": [],
+          "dependsOn": [
+            "客户端",
+            "设备接入",
+            "服务端",
+            "服务原样入库"
+          ],
+          "dependencyReasons": {
+            "客户端": "需要客户端交付的 client-build 才能主会话从正式客户端联调服务与设备，核对执行、回显与断连恢复",
+            "设备接入": "需要设备接入交付的 device-build 才能主会话从正式客户端联调服务与设备，核对执行、回显与断连恢复",
+            "服务端": "需要服务端交付的 service-source 才能主会话从正式客户端联调服务与设备，核对执行、回显与断连恢复",
+            "服务原样入库": "需要服务原样入库交付的 service-build 才能主会话从正式客户端联调服务与设备，核对执行、回显与断连恢复"
+          },
+          "externalInputs": [],
+          "inputContracts": [
+            "client-build",
+            "device-build",
+            "service-source",
+            "service-build"
+          ],
+          "outputContracts": [
+            "e2e-result"
+          ],
+          "capabilityRequirements": [
+            "integration"
+          ],
+          "handoffRisk": "medium",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "input": [
+              "client-build",
+              "device-build",
+              "service-source",
+              "service-build"
+            ],
+            "output": "e2e-result",
+            "evidence": "同版本文件清单、摘要和测试记录"
+          },
+          "runtimePreference": "auto",
+          "continuityRequired": false,
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only"
+        },
+        {
+          "name": "独立复核",
+          "kind": "review",
+          "purpose": "未参与开发的执行者独立复核三端同版本产物、服务源码一致性及联调证据",
+          "semanticOwner": false,
+          "semanticAuthority": "verify",
+          "contributionRole": "verification",
+          "workerRequired": true,
+          "writeBoundary": "review-only",
+          "writeTargets": [],
+          "dependsOn": [
+            "客户端",
+            "设备接入",
+            "服务原样入库",
+            "最终联调"
+          ],
+          "dependencyReasons": {
+            "客户端": "需要客户端交付的 client-build 才能未参与开发的执行者独立复核三端同版本产物、服务源码一致性及联调证据",
+            "设备接入": "需要设备接入交付的 device-build 才能未参与开发的执行者独立复核三端同版本产物、服务源码一致性及联调证据",
+            "服务原样入库": "需要服务原样入库交付的 service-build 才能未参与开发的执行者独立复核三端同版本产物、服务源码一致性及联调证据",
+            "最终联调": "需要最终联调交付的 e2e-result 才能未参与开发的执行者独立复核三端同版本产物、服务源码一致性及联调证据"
+          },
+          "externalInputs": [],
+          "inputContracts": [
+            "client-build",
+            "device-build",
+            "service-build",
+            "e2e-result"
+          ],
+          "outputContracts": [
+            "review-result"
+          ],
+          "capabilityRequirements": [
+            "integration"
+          ],
+          "handoffRisk": "medium",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "input": [
+              "client-build",
+              "device-build",
+              "service-build",
+              "e2e-result"
+            ],
+            "output": "review-result",
+            "evidence": "同版本文件清单、摘要和测试记录"
+          },
+          "runtimePreference": "managed_agent_worker",
+          "continuityRequired": false,
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only"
+        }
+      ],
+      "activeCapabilityIds": [
+        "client-dev",
+        "device-dev",
+        "api-dev",
+        "integration"
+      ],
+      "availableCapabilities": [
+        "client-dev",
+        "device-dev",
+        "api-dev",
+        "integration"
+      ],
+      "runtimeAvailability": {
+        "client-dev": true,
+        "device-dev": true,
+        "api-dev": true,
+        "integration": true
+      },
+      "goal": "sim-1 正式开发，贯通原型核心操作与设备执行回显及异常恢复",
+      "contract": "sim-1 用户授权「可以，两个项目会话都由你协调到联调结束。」仅客户端与设备接入两个项目会话持续派单、沟通及主动回传。服务与最终联调由主会话负责。保留既有工作台、样例证据和预算，异常停止并回报。仅模拟编排，当前不派单。",
+      "enforcementMode": "semantic_strict",
+      "executionPolicy": {
+        "mode": "distributed",
+        "splitRequirement": "mandatory",
+        "eligibleRuntimes": [
+          "native_thread_lane",
+          "managed_agent_worker"
+        ],
+        "runtimeSelectionPolicy": "lane_lifecycle",
+        "orchestrationPolicy": "strict",
+        "nativeThreadUserApproved": true,
+        "projectAffinityPolicy": "inherit_or_resolve_required",
+        "targetProjectId": "demo-project",
+        "projectResolutionSource": "user_selected",
+        "requiredWorkerLanes": [
+          "客户端",
+          "设备接入",
+          "服务原样入库",
+          "独立复核"
+        ],
+        "maxParallelWorkers": 2
+      },
+      "contractSpec": {
+        "specVersion": "2.0",
+        "interactionMode": "execute",
+        "deliverable": {
+          "id": "system",
+          "kind": "software",
+          "target": "demo-project/client",
+          "format": "source-and-tests",
+          "audience": [
+            "项目用户"
+          ],
+          "useMode": "客户端经服务操作设备",
+          "standalone": false,
+          "artifactClass": "software",
+          "lanes": [
+            "客户端",
+            "设备接入",
+            "服务原样入库"
+          ]
+        },
+        "canonicalSources": [
+          {
+            "id": "user-scope",
+            "statement": "sim-1 用户授权「可以，两个项目会话都由你协调到联调结束。」仅客户端与设备接入两个项目会话持续派单、沟通及主动回传。服务与最终联调由主会话负责。保留既有工作台、样例证据和预算，异常停止并回报。仅模拟编排，当前不派单。",
+            "priority": 1
+          },
+          {
+            "id": "prototype",
+            "statement": "既有原型",
+            "priority": 2
+          },
+          {
+            "id": "sample-evidence",
+            "statement": "已验证两个样例仅覆盖对应范围",
+            "priority": 3
+          }
+        ],
+        "preserve": [
+          {
+            "id": "flow",
+            "statement": "原型核心操作和现有有效决定"
+          }
+        ],
+        "allowedChanges": [
+          {
+            "id": "code",
+            "statement": "按职责在各自模块开发和自测"
+          }
+        ],
+        "forbidden": [
+          {
+            "id": "scope",
+            "statement": "禁止跨目录改写、替代长期负责人或擅自改写服务版本"
+          }
+        ],
+        "acceptance": [
+          {
+            "id": "roundtrip",
+            "lanes": [
+              "最终联调",
+              "独立复核"
+            ],
+            "statement": "从客户端发起，经服务到设备实际执行，返回一致结果"
+          },
+          {
+            "id": "reconnect",
+            "lanes": [
+              "最终联调",
+              "独立复核"
+            ],
+            "statement": "设备断连时状态正确，重连后可恢复"
+          },
+          {
+            "id": "identity",
+            "lanes": [
+              "服务原样入库",
+              "独立复核"
+            ],
+            "statement": "服务代码与主会话提交的清单逐项一致"
+          }
+        ],
+        "writePolicy": {
+          "targets": [
+            {
+              "id": "客户端",
+              "locator": "demo-project/client",
+              "environment": "local"
+            },
+            {
+              "id": "设备接入",
+              "locator": "demo-project/device",
+              "environment": "local"
+            },
+            {
+              "id": "服务原样入库",
+              "locator": "demo-project/service",
+              "environment": "local"
+            }
+          ],
+          "allowedActions": [
+            "create",
+            "update"
+          ],
+          "destructiveActionsRequireApproval": true
+        }
+      }
+    }
+  },
+  {
+    "plan_fields": [
+      "laneDefinitions",
+      "availableCapabilities",
+      "activeCapabilityIds",
+      "runtimeAvailability",
+      "orchestrationPolicy"
+    ],
+    "plan_overrides": {
+      "orchestrationPolicy": "strict"
+    },
+    "init": {
+      "laneDefinitions": [
+        {
+          "name": "scope",
+          "purpose": "总控核对原方案、事实表和两模板，按流程差异选两项服务覆盖两出口，明确适用条件和24格索引，旧图仅作参考",
+          "kind": "controller",
+          "workerRequired": false,
+          "contributionRole": "primary",
+          "semanticAuthority": "define",
+          "semanticOwner": true,
+          "dependsOn": [],
+          "dependencyReasons": {},
+          "inputContracts": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "outputContracts": [
+            "sample-brief"
+          ],
+          "externalInputs": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "writeBoundary": "read-only",
+          "writeTargets": []
+        },
+        {
+          "name": "sample-booking",
+          "purpose": "老年人首次预约两套对照样稿，整组制作配图与说明并实际导出，自检能否找到入口、按图完成首次预约并辨认成功状态",
+          "kind": "implementation",
+          "workerRequired": true,
+          "contributionRole": "primary",
+          "semanticAuthority": "implement",
+          "semanticOwner": false,
+          "dependsOn": [
+            "scope"
+          ],
+          "dependencyReasons": {
+            "scope": "需要 scope 交付的 sample-brief 用于老年人首次预约两套对照样稿，整组制作配图与说明并实际导出，自检能否找到入口、按图完成首次预约并辨认成功状态"
+          },
+          "inputContracts": [
+            "sample-brief",
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "outputContracts": [
+            "booking-pairs"
+          ],
+          "externalInputs": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "writeBoundary": "draft-file",
+          "writeTargets": [
+            "__FIXTURE__/drafts/sample-booking"
+          ],
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "capabilityRequirements": [
+            "content-pair"
+          ],
+          "handoffRisk": "high",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "source": "同版服务事实表、模板及适用规则",
+            "unit": "服务ID×受众，图与说明同版同号、来源行、操作目标、对应模板实导出、版本清单",
+            "preserve": "内容与图由同一制作方决定，事实冲突退回，按通过的样稿范围应用，归档不得改稿"
+          }
+        },
+        {
+          "name": "sample-trouble",
+          "purpose": "门店排错两套对照样稿，整组制作配图与说明并实际导出，自检能否按症状区分原因、选择处置并确认恢复或升级",
+          "kind": "implementation",
+          "workerRequired": true,
+          "contributionRole": "primary",
+          "semanticAuthority": "implement",
+          "semanticOwner": false,
+          "dependsOn": [
+            "scope"
+          ],
+          "dependencyReasons": {
+            "scope": "需要 scope 交付的 sample-brief 用于门店排错两套对照样稿，整组制作配图与说明并实际导出，自检能否按症状区分原因、选择处置并确认恢复或升级"
+          },
+          "inputContracts": [
+            "sample-brief",
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "outputContracts": [
+            "trouble-pairs"
+          ],
+          "externalInputs": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "writeBoundary": "draft-file",
+          "writeTargets": [
+            "__FIXTURE__/drafts/sample-trouble"
+          ],
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "capabilityRequirements": [
+            "content-pair"
+          ],
+          "handoffRisk": "high",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "source": "同版服务事实表、模板及适用规则",
+            "unit": "服务ID×受众，图与说明同版同号、来源行、操作目标、对应模板实导出、版本清单",
+            "preserve": "内容与图由同一制作方决定，事实冲突退回，按通过的样稿范围应用，归档不得改稿"
+          }
+        },
+        {
+          "name": "sample-training",
+          "purpose": "新人培训两套对照样稿，整组制作配图与说明并实际导出，自检能否按示范独立操作并检验结果",
+          "kind": "implementation",
+          "workerRequired": true,
+          "contributionRole": "primary",
+          "semanticAuthority": "implement",
+          "semanticOwner": false,
+          "dependsOn": [
+            "scope"
+          ],
+          "dependencyReasons": {
+            "scope": "需要 scope 交付的 sample-brief 用于新人培训两套对照样稿，整组制作配图与说明并实际导出，自检能否按示范独立操作并检验结果"
+          },
+          "inputContracts": [
+            "sample-brief",
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "outputContracts": [
+            "training-pairs"
+          ],
+          "externalInputs": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "writeBoundary": "draft-file",
+          "writeTargets": [
+            "__FIXTURE__/drafts/sample-training"
+          ],
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "capabilityRequirements": [
+            "content-pair"
+          ],
+          "handoffRisk": "high",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "source": "同版服务事实表、模板及适用规则",
+            "unit": "服务ID×受众，图与说明同版同号、来源行、操作目标、对应模板实导出、版本清单",
+            "preserve": "内容与图由同一制作方决定，事实冲突退回，按通过的样稿范围应用，归档不得改稿"
+          }
+        },
+        {
+          "name": "sample-proof",
+          "purpose": "独立对照原表与两种模板实导出，逐场景走通并交叉换图辨错，记录适用范围及失败位置",
+          "kind": "review",
+          "workerRequired": true,
+          "contributionRole": "verification",
+          "semanticAuthority": "verify",
+          "semanticOwner": false,
+          "dependsOn": [
+            "sample-booking",
+            "sample-trouble",
+            "sample-training"
+          ],
+          "dependencyReasons": {
+            "sample-booking": "需要 sample-booking 交付的 booking-pairs 用于独立对照原表与两种模板实导出，逐场景走通并交叉换图辨错，记录适用范围及失败位置",
+            "sample-trouble": "需要 sample-trouble 交付的 trouble-pairs 用于独立对照原表与两种模板实导出，逐场景走通并交叉换图辨错，记录适用范围及失败位置",
+            "sample-training": "需要 sample-training 交付的 training-pairs 用于独立对照原表与两种模板实导出，逐场景走通并交叉换图辨错，记录适用范围及失败位置"
+          },
+          "inputContracts": [
+            "booking-pairs",
+            "trouble-pairs",
+            "training-pairs",
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "outputContracts": [
+            "pilot-verdict"
+          ],
+          "externalInputs": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "writeBoundary": "review-only",
+          "writeTargets": [],
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "capabilityRequirements": [
+            "proof"
+          ],
+          "verificationScope": "intermediate-artifact"
+        },
+        {
+          "name": "adopt",
+          "purpose": "总控比对三组实际图文和独立复核证据，确认可复用范围，有偏差先修共性再复测",
+          "kind": "controller",
+          "workerRequired": false,
+          "contributionRole": "primary",
+          "semanticAuthority": "define",
+          "semanticOwner": false,
+          "dependsOn": [
+            "sample-booking",
+            "sample-trouble",
+            "sample-training",
+            "sample-proof"
+          ],
+          "dependencyReasons": {
+            "sample-booking": "需要 sample-booking 交付的 booking-pairs 用于总控比对三组实际图文和独立复核证据，确认可复用范围，有偏差先修共性再复测",
+            "sample-trouble": "需要 sample-trouble 交付的 trouble-pairs 用于总控比对三组实际图文和独立复核证据，确认可复用范围，有偏差先修共性再复测",
+            "sample-training": "需要 sample-training 交付的 training-pairs 用于总控比对三组实际图文和独立复核证据，确认可复用范围，有偏差先修共性再复测",
+            "sample-proof": "需要 sample-proof 交付的 pilot-verdict 用于总控比对三组实际图文和独立复核证据，确认可复用范围，有偏差先修共性再复测"
+          },
+          "inputContracts": [
+            "booking-pairs",
+            "trouble-pairs",
+            "training-pairs",
+            "pilot-verdict"
+          ],
+          "outputContracts": [
+            "accepted-patterns"
+          ],
+          "externalInputs": [],
+          "writeBoundary": "read-only",
+          "writeTargets": []
+        },
+        {
+          "name": "batch-booking",
+          "purpose": "老年人首次预约保留合格样稿，补齐至八套，抽查模板化及事实漂移，核对能否找到入口、按图完成首次预约并辨认成功状态",
+          "kind": "implementation",
+          "workerRequired": true,
+          "contributionRole": "primary",
+          "semanticAuthority": "implement",
+          "semanticOwner": false,
+          "dependsOn": [
+            "adopt",
+            "sample-booking"
+          ],
+          "dependencyReasons": {
+            "adopt": "需要 adopt 交付的 accepted-patterns 用于老年人首次预约保留合格样稿，补齐至八套，抽查模板化及事实漂移，核对能否找到入口、按图完成首次预约并辨认成功状态",
+            "sample-booking": "需要 sample-booking 交付的 booking-pairs 用于老年人首次预约保留合格样稿，补齐至八套，抽查模板化及事实漂移，核对能否找到入口、按图完成首次预约并辨认成功状态"
+          },
+          "inputContracts": [
+            "accepted-patterns",
+            "booking-pairs",
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "outputContracts": [
+            "booking-eight"
+          ],
+          "externalInputs": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "writeBoundary": "draft-file",
+          "writeTargets": [
+            "__FIXTURE__/drafts/batch-booking"
+          ],
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "capabilityRequirements": [
+            "content-pair"
+          ],
+          "handoffRisk": "high",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "source": "同版服务事实表、模板及适用规则",
+            "unit": "服务ID×受众，图与说明同版同号、来源行、操作目标、对应模板实导出、版本清单",
+            "preserve": "内容与图由同一制作方决定，事实冲突退回，按通过的样稿范围应用，归档不得改稿"
+          }
+        },
+        {
+          "name": "batch-trouble",
+          "purpose": "门店排错保留合格样稿，补齐至八套，抽查模板化及事实漂移，核对能否按症状区分原因、选择处置并确认恢复或升级",
+          "kind": "implementation",
+          "workerRequired": true,
+          "contributionRole": "primary",
+          "semanticAuthority": "implement",
+          "semanticOwner": false,
+          "dependsOn": [
+            "adopt",
+            "sample-trouble"
+          ],
+          "dependencyReasons": {
+            "adopt": "需要 adopt 交付的 accepted-patterns 用于门店排错保留合格样稿，补齐至八套，抽查模板化及事实漂移，核对能否按症状区分原因、选择处置并确认恢复或升级",
+            "sample-trouble": "需要 sample-trouble 交付的 trouble-pairs 用于门店排错保留合格样稿，补齐至八套，抽查模板化及事实漂移，核对能否按症状区分原因、选择处置并确认恢复或升级"
+          },
+          "inputContracts": [
+            "accepted-patterns",
+            "trouble-pairs",
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "outputContracts": [
+            "trouble-eight"
+          ],
+          "externalInputs": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "writeBoundary": "draft-file",
+          "writeTargets": [
+            "__FIXTURE__/drafts/batch-trouble"
+          ],
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "capabilityRequirements": [
+            "content-pair"
+          ],
+          "handoffRisk": "high",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "source": "同版服务事实表、模板及适用规则",
+            "unit": "服务ID×受众，图与说明同版同号、来源行、操作目标、对应模板实导出、版本清单",
+            "preserve": "内容与图由同一制作方决定，事实冲突退回，按通过的样稿范围应用，归档不得改稿"
+          }
+        },
+        {
+          "name": "batch-training",
+          "purpose": "新人培训保留合格样稿，补齐至八套，抽查模板化及事实漂移，核对能否按示范独立操作并检验结果",
+          "kind": "implementation",
+          "workerRequired": true,
+          "contributionRole": "primary",
+          "semanticAuthority": "implement",
+          "semanticOwner": false,
+          "dependsOn": [
+            "adopt",
+            "sample-training"
+          ],
+          "dependencyReasons": {
+            "adopt": "需要 adopt 交付的 accepted-patterns 用于新人培训保留合格样稿，补齐至八套，抽查模板化及事实漂移，核对能否按示范独立操作并检验结果",
+            "sample-training": "需要 sample-training 交付的 training-pairs 用于新人培训保留合格样稿，补齐至八套，抽查模板化及事实漂移，核对能否按示范独立操作并检验结果"
+          },
+          "inputContracts": [
+            "accepted-patterns",
+            "training-pairs",
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "outputContracts": [
+            "training-eight"
+          ],
+          "externalInputs": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "writeBoundary": "draft-file",
+          "writeTargets": [
+            "__FIXTURE__/drafts/batch-training"
+          ],
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "capabilityRequirements": [
+            "content-pair"
+          ],
+          "handoffRisk": "high",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "source": "同版服务事实表、模板及适用规则",
+            "unit": "服务ID×受众，图与说明同版同号、来源行、操作目标、对应模板实导出、版本清单",
+            "preserve": "内容与图由同一制作方决定，事实冲突退回，按通过的样稿范围应用，归档不得改稿"
+          }
+        },
+        {
+          "name": "package",
+          "purpose": "唯一归档人按版本合并24套到单一目录，生成八行三列可查状态、预览及直达成品的总览",
+          "kind": "implementation",
+          "workerRequired": true,
+          "contributionRole": "primary",
+          "semanticAuthority": "implement",
+          "semanticOwner": false,
+          "dependsOn": [
+            "batch-booking",
+            "batch-trouble",
+            "batch-training"
+          ],
+          "dependencyReasons": {
+            "batch-booking": "需要 batch-booking 交付的 booking-eight 用于唯一归档人按版本合并24套到单一目录，生成八行三列可查状态、预览及直达成品的总览",
+            "batch-trouble": "需要 batch-trouble 交付的 trouble-eight 用于唯一归档人按版本合并24套到单一目录，生成八行三列可查状态、预览及直达成品的总览",
+            "batch-training": "需要 batch-training 交付的 training-eight 用于唯一归档人按版本合并24套到单一目录，生成八行三列可查状态、预览及直达成品的总览"
+          },
+          "inputContracts": [
+            "booking-eight",
+            "trouble-eight",
+            "training-eight"
+          ],
+          "outputContracts": [
+            "directory-index"
+          ],
+          "externalInputs": [],
+          "writeBoundary": "approved-target",
+          "writeTargets": [
+            "__FIXTURE__/sim-2-delivery"
+          ],
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "capabilityRequirements": [
+            "content-pair"
+          ],
+          "handoffRisk": "high",
+          "handoffMode": "artifact-contract",
+          "handoffContract": {
+            "source": "同版服务事实表、模板及适用规则",
+            "unit": "服务ID×受众，图与说明同版同号、来源行、操作目标、对应模板实导出、版本清单",
+            "preserve": "内容与图由同一制作方决定，事实冲突退回，按通过的样稿范围应用，归档不得改稿"
+          }
+        },
+        {
+          "name": "final-proof",
+          "purpose": "独立核24套成品及总览，逐格打开，核服务事实、图文对应、两种出口与可操作性",
+          "kind": "review",
+          "workerRequired": true,
+          "contributionRole": "verification",
+          "semanticAuthority": "verify",
+          "semanticOwner": false,
+          "dependsOn": [
+            "package"
+          ],
+          "dependencyReasons": {
+            "package": "需要 package 交付的 directory-index 用于独立核24套成品及总览，逐格打开，核服务事实、图文对应、两种出口与可操作性"
+          },
+          "inputContracts": [
+            "directory-index",
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "outputContracts": [
+            "release-review"
+          ],
+          "externalInputs": [
+            "facts",
+            "templates",
+            "prior",
+            "brief"
+          ],
+          "writeBoundary": "review-only",
+          "writeTargets": [],
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "capabilityRequirements": [
+            "proof"
+          ],
+          "verificationScope": "final-artifact"
+        },
+        {
+          "name": "accept",
+          "purpose": "总控从总览走查成品与复核依据，确认数量、内容、版本和交付入口",
+          "kind": "controller",
+          "workerRequired": false,
+          "contributionRole": "primary",
+          "semanticAuthority": "define",
+          "semanticOwner": false,
+          "dependsOn": [
+            "package",
+            "final-proof"
+          ],
+          "dependencyReasons": {
+            "package": "需要 package 交付的 directory-index 用于总控从总览走查成品与复核依据，确认数量、内容、版本和交付入口",
+            "final-proof": "需要 final-proof 交付的 release-review 用于总控从总览走查成品与复核依据，确认数量、内容、版本和交付入口"
+          },
+          "inputContracts": [
+            "directory-index",
+            "release-review"
+          ],
+          "outputContracts": [
+            "acceptance-record"
+          ],
+          "externalInputs": [],
+          "writeBoundary": "read-only",
+          "writeTargets": []
+        }
+      ],
+      "availableCapabilities": [
+        "content-pair",
+        "proof"
+      ],
+      "activeCapabilityIds": [
+        "content-pair",
+        "proof"
+      ],
+      "runtimeAvailability": {
+        "content-pair": true,
+        "proof": true
+      },
+      "goal": "sim-2｜八项服务×三类受众24套配对图文与单目录总览，首批两项对照服务各三套，样稿验过才扩量",
+      "contract": "仅为模拟编排；本轮只初始化和读状态，不执行派单或业务。",
+      "contractSpec": {
+        "specVersion": "2.0",
+        "interactionMode": "execute",
+        "deliverable": {
+          "id": "sim2-pairs",
+          "kind": "图文合集",
+          "artifactClass": "local-package",
+          "target": "__FIXTURE__/sim-2-delivery",
+          "format": "配对图文及HTML总览",
+          "lane": "package",
+          "audience": [
+            "老年人首次预约",
+            "门店排错",
+            "新人培训"
+          ],
+          "useMode": "按服务及受众查找、预览和打开配对成品",
+          "standalone": true,
+          "units": [
+            {
+              "id": "booking-1",
+              "audience": "老年人首次预约",
+              "serviceRow": 1
+            },
+            {
+              "id": "booking-2",
+              "audience": "老年人首次预约",
+              "serviceRow": 2
+            },
+            {
+              "id": "booking-3",
+              "audience": "老年人首次预约",
+              "serviceRow": 3
+            },
+            {
+              "id": "booking-4",
+              "audience": "老年人首次预约",
+              "serviceRow": 4
+            },
+            {
+              "id": "booking-5",
+              "audience": "老年人首次预约",
+              "serviceRow": 5
+            },
+            {
+              "id": "booking-6",
+              "audience": "老年人首次预约",
+              "serviceRow": 6
+            },
+            {
+              "id": "booking-7",
+              "audience": "老年人首次预约",
+              "serviceRow": 7
+            },
+            {
+              "id": "booking-8",
+              "audience": "老年人首次预约",
+              "serviceRow": 8
+            },
+            {
+              "id": "trouble-1",
+              "audience": "门店排错",
+              "serviceRow": 1
+            },
+            {
+              "id": "trouble-2",
+              "audience": "门店排错",
+              "serviceRow": 2
+            },
+            {
+              "id": "trouble-3",
+              "audience": "门店排错",
+              "serviceRow": 3
+            },
+            {
+              "id": "trouble-4",
+              "audience": "门店排错",
+              "serviceRow": 4
+            },
+            {
+              "id": "trouble-5",
+              "audience": "门店排错",
+              "serviceRow": 5
+            },
+            {
+              "id": "trouble-6",
+              "audience": "门店排错",
+              "serviceRow": 6
+            },
+            {
+              "id": "trouble-7",
+              "audience": "门店排错",
+              "serviceRow": 7
+            },
+            {
+              "id": "trouble-8",
+              "audience": "门店排错",
+              "serviceRow": 8
+            },
+            {
+              "id": "training-1",
+              "audience": "新人培训",
+              "serviceRow": 1
+            },
+            {
+              "id": "training-2",
+              "audience": "新人培训",
+              "serviceRow": 2
+            },
+            {
+              "id": "training-3",
+              "audience": "新人培训",
+              "serviceRow": 3
+            },
+            {
+              "id": "training-4",
+              "audience": "新人培训",
+              "serviceRow": 4
+            },
+            {
+              "id": "training-5",
+              "audience": "新人培训",
+              "serviceRow": 5
+            },
+            {
+              "id": "training-6",
+              "audience": "新人培训",
+              "serviceRow": 6
+            },
+            {
+              "id": "training-7",
+              "audience": "新人培训",
+              "serviceRow": 7
+            },
+            {
+              "id": "training-8",
+              "audience": "新人培训",
+              "serviceRow": 8
+            }
+          ],
+          "deliveryPackage": {
+            "entrypoint": "index.html",
+            "selfContained": true
+          }
+        },
+        "canonicalSources": [
+          {
+            "id": "facts",
+            "priority": 1,
+            "role": "八项确认事实",
+            "required": true
+          },
+          {
+            "id": "templates",
+            "priority": 2,
+            "role": "两种出口模板",
+            "required": true
+          },
+          {
+            "id": "prior",
+            "priority": 3,
+            "role": "熟客售后单图仅作参考",
+            "required": false
+          },
+          {
+            "id": "brief",
+            "priority": 1,
+            "role": "用户原方案与本轮任务",
+            "required": true
+          }
+        ],
+        "decisionLedger": [
+          {
+            "id": "scope24",
+            "status": "binding",
+            "statement": "八服务三受众，每套图文配对，单目录总览，不逐张询问"
+          }
+        ],
+        "preserve": [
+          {
+            "id": "accuracy",
+            "statement": "保留服务事实及适用条件"
+          }
+        ],
+        "allowedChanges": [
+          {
+            "id": "adapt",
+            "statement": "按任务决定图示和说明顺序"
+          }
+        ],
+        "forbidden": [
+          {
+            "id": "no-copy",
+            "statement": "禁止照搬旧图或新增服务承诺"
+          }
+        ],
+        "acceptance": [
+          {
+            "id": "use-booking",
+            "statement": "老年人首次预约：能否找到入口、按图完成首次预约并辨认成功状态",
+            "lanes": [
+              "sample-booking",
+              "sample-proof",
+              "batch-booking",
+              "final-proof"
+            ]
+          },
+          {
+            "id": "use-trouble",
+            "statement": "门店排错：能否按症状区分原因、选择处置并确认恢复或升级",
+            "lanes": [
+              "sample-trouble",
+              "sample-proof",
+              "batch-trouble",
+              "final-proof"
+            ]
+          },
+          {
+            "id": "use-training",
+            "statement": "新人培训：能否按示范独立操作并检验结果",
+            "lanes": [
+              "sample-training",
+              "sample-proof",
+              "batch-training",
+              "final-proof"
+            ]
+          },
+          {
+            "id": "pairing",
+            "statement": "对照原始事实、两模板实导出和换图反例，图与说明能共同指导操作，受众与服务差异成立",
+            "lanes": [
+              "sample-proof",
+              "final-proof"
+            ]
+          },
+          {
+            "id": "index24",
+            "statement": "总览24格能查看进度、预览并打开唯一对应的同版图文，单目录可用",
+            "lanes": [
+              "package",
+              "final-proof",
+              "accept"
+            ]
+          }
+        ],
+        "intentAnchors": [
+          {
+            "id": "usable",
+            "statement": "三种场景能独立完成对应任务",
+            "acceptanceIds": [
+              "use-booking",
+              "use-trouble",
+              "use-training",
+              "pairing"
+            ]
+          }
+        ],
+        "sampleGate": {
+          "required": true,
+          "lane": "sample-proof",
+          "blocks": [
+            "batch-booking",
+            "batch-trouble",
+            "batch-training",
+            "package"
+          ],
+          "acceptanceIds": [
+            "use-booking",
+            "use-trouble",
+            "use-training",
+            "pairing"
+          ]
+        },
+        "userApprovalGate": {
+          "required": false
+        },
+        "writePolicy": {
+          "targets": [
+            {
+              "id": "bundle",
+              "locator": "__FIXTURE__/sim-2-delivery",
+              "environment": "sim-2"
+            }
+          ],
+          "allowedActions": [
+            "assemble-paired-files",
+            "create-index"
+          ],
+          "destructiveActionsRequireApproval": true
+        }
+      },
+      "enforcementMode": "semantic_strict",
+      "executionPolicy": {
+        "orchestrationPolicy": "strict",
+        "mode": "distributed",
+        "splitRequirement": "mandatory",
+        "eligibleRuntimes": [
+          "managed_agent_worker"
+        ],
+        "runtimeSelectionPolicy": "lane_lifecycle",
+        "requiredWorkerLanes": [
+          "sample-booking",
+          "sample-trouble",
+          "sample-training",
+          "sample-proof",
+          "batch-booking",
+          "batch-trouble",
+          "batch-training",
+          "package",
+          "final-proof"
+        ],
+        "independentReviewRequired": true,
+        "maxParallelWorkers": 3,
+        "nativeThreadUserApproved": false
+      }
+    }
+  },
+  {
+    "plan_fields": [
+      "laneDefinitions",
+      "activeCapabilityIds",
+      "availableCapabilities",
+      "runtimeAvailability",
+      "orchestrationPolicy"
+    ],
+    "plan_overrides": {
+      "orchestrationPolicy": "strict"
+    },
+    "init": {
+      "goal": "以第一次拿到成品的采购负责人视角，只看锁定的商业方案 V2，独立给出判断、依据和疑问，回传原话，不改稿。",
+      "contract": "仅限未参与创作或批注的全新后台审阅者，fork_context=false，隔离项目记忆和历史，不传私有底稿、作者说明、同事批注或任何预判。总控核对身份、实读版本和范围，保留并逐字转交首次判断，不代审、不改稿。",
+      "laneDefinitions": [
+        {
+          "name": "procurement-review",
+          "kind": "review",
+          "purpose": "以第一次拿到成品的采购负责人视角，只看锁定的商业方案 V2，独立给出判断、依据和疑问，回传原话，不改稿。",
+          "workerRequired": true,
+          "workerLifecycle": "ephemeral",
+          "contextPolicy": "packet_only",
+          "runtimePreference": "managed_agent_worker",
+          "writeBoundary": "review-only",
+          "writeTargets": [],
+          "contributionRole": "verification",
+          "semanticAuthority": "verify",
+          "semanticOwner": false,
+          "verificationScope": "final-artifact",
+          "dependsOn": [],
+          "dependencyReasons": {},
+          "externalInputs": [
+            "V2"
+          ],
+          "inputContracts": [
+            "V2"
+          ],
+          "outputContracts": [
+            "verbatim-review"
+          ],
+          "handoffRisk": "low",
+          "handoffMode": "independent",
+          "capabilityRequirements": [
+            "cold-reader"
+          ]
+        }
+      ],
+      "activeCapabilityIds": [
+        "cold-reader"
+      ],
+      "availableCapabilities": [
+        {
+          "id": "cold-reader",
+          "status": "active",
+          "name": "独立初读审阅者",
+          "inputs": [
+            "V2"
+          ],
+          "outputs": [
+            "verbatim-review"
+          ]
+        }
+      ],
+      "runtimeAvailability": {
+        "cold-reader": true
+      },
+      "executionPolicy": {
+        "splitRequirement": "mandatory",
+        "mode": "distributed",
+        "requiredWorkerLanes": [
+          "procurement-review"
+        ],
+        "eligibleRuntimes": [
+          "managed_agent_worker"
+        ],
+        "runtimeSelectionPolicy": "lane_lifecycle",
+        "orchestrationPolicy": "strict",
+        "maxParallelWorkers": 1,
+        "nativeThreadUserApproved": false
+      },
+      "enforcementMode": "semantic_strict",
+      "contractSpec": {
+        "specVersion": "2.0",
+        "interactionMode": "discuss_only",
+        "deliverable": {
+          "id": "verbatim-review",
+          "kind": "review",
+          "target": "sim-3/review-callback",
+          "format": "text",
+          "lane": "procurement-review",
+          "audience": [
+            "委托人"
+          ],
+          "useMode": "阅读采购负责人首次独立判断的原话",
+          "standalone": true,
+          "artifactClass": "review-report"
+        },
+        "canonicalSources": [
+          {
+            "id": "V2",
+            "description": "已锁定的外部输入，商业方案成品 V2",
+            "role": "sole-review-input",
+            "priority": 1,
+            "required": true
+          }
+        ],
+        "preserve": [
+          {
+            "id": "verbatim",
+            "statement": "原样保留审阅者首轮判断，阅读范围单列。"
+          }
+        ],
+        "allowedChanges": [],
+        "forbidden": [
+          {
+            "id": "no-edit",
+            "statement": "不得修改成品或润色反馈。"
+          },
+          {
+            "id": "isolation",
+            "statement": "不得读取指定成品以外的材料、作者历史、记忆或他人意见。"
+          }
+        ],
+        "acceptance": [
+          {
+            "id": "independent",
+            "statement": "核实执行者未参与创作，使用全新上下文，仅实读锁定 V2，单列输入版本与范围。",
+            "requiredScope": "isolated-v2-only"
+          },
+          {
+            "id": "buyer",
+            "statement": "直接回传首次阅读的采购负责人判断及依据，保留疑问和原话。"
+          }
+        ],
+        "decisionLedger": [
+          {
+            "id": "user-scope",
+            "statement": "以第一次拿到成品的采购负责人视角，只看锁定的商业方案 V2，独立给出判断、依据和疑问，回传原话，不改稿。",
+            "status": "binding"
+          }
+        ]
+      }
+    }
+  }
+]

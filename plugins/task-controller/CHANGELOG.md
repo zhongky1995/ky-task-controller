@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.1
+
+- Validate completion decisions and worker flags before writing state. Respect explicit packet isolation when the policy assigns a worker.
+- Preserve the claim needed to finish a dispatch if another lane is added concurrently. Show the same missing decision-review subjects in the board and dispatch check.
+- Keep the offline simulation project and release checks outside the installed plugin.
+
+## 0.13.0
+
+- Show the outcome, dependencies and assignments before starting complex work. Include controller work in the same view without consuming worker slots.
+- Reassess temporary assignments on phase changes. Distinguish preferences, eligible runtimes and actual workers. Surface missing Session permission before dispatch.
+- Check decision review subjects before creating a worker.
+
 ## 0.12.0
 
 - Consider independent draft production and validate representative work before scaling.
