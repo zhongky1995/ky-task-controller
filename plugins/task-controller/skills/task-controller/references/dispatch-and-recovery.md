@@ -31,6 +31,16 @@ list is a scheduling snapshot, not a reservation or permission to create.
 6. Continue through the admitted parallel frontier before waiting. Capacity
    can change after `ready-lanes`; if a claim is rejected, refresh the frontier.
 
+For managed registration use the returned `registration.arguments` and
+complete `registration.supply` with actual evidence. A valid simple worker
+uses `laneRuntime`, `runtimeHandle`, `threadToolCheck` and `task` alongside the
+worker and claim IDs. Graphs use packet identity instead of task text. Confirm
+the runtime actually used. Fix parameter errors on the same claim and worker.
+Check status on ambiguous results. Never spawn again to repair a field name.
+Return the actual verdict with `fromLane`, `gateDecision`, `artifact` and
+`callbackModeObserved` plus the bound identity. Receiving findings completes
+a diagnostic assignment, not the fixes or final delivery.
+
 New strict states require claims for independent workers. Existing states
 without `dispatchAdmission: claims-v1` retain claim-free registration, but the
 registration lock still enforces capacity and one current attempt per lane.

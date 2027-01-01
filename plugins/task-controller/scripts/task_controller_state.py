@@ -24,7 +24,7 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from control_plane.delivery import (
-    continuation, delivery_report, evidence_issues, file_contracts, handoff_check,
+    continuation, delivery_report, evidence_issues, file_contracts, handoff_check, management_view,
     handoff_manifest, weakened_commitments,
 )
 from control_plane.blueprint import compile_blueprint, validate_blueprint
@@ -1085,11 +1085,11 @@ def semantic_identity_blockers(state: dict[str, Any], worker: dict[str, Any]) ->
     return blockers
 
 
-def sample_gate_blockers(state: dict[str, Any], target_lane: str) -> list[str]:
+def sample_gate_blockers(state: dict[str, Any], target_lane: str | None = None) -> list[str]:
     if not is_semantic_strict(state):
         return []
     sample_gate = state["contractSpec"].get("sampleGate", {})
-    if not sample_gate.get("required") or target_lane not in sample_gate.get("blocks", []):
+    if not sample_gate.get("required") or (target_lane is not None and target_lane not in sample_gate.get("blocks", [])):
         return []
     sample_lane = find_lane(state, sample_gate["lane"])
     revision = state["contractRevision"]
@@ -1100,7 +1100,8 @@ def sample_gate_blockers(state: dict[str, Any], target_lane: str) -> list[str]:
     passed_ids: set[str] = set()
     for worker in state.get("workers", []):
         if worker_is_current(worker, revision) and worker.get("lane") == sample_lane["name"] and worker.get("decision") == "pass":
-            passed_ids.update(result.get("id") for result in worker.get("checkResults", []))
+            passed_ids.update(result.get("id") for result in worker.get("checkResults", [])
+                              if isinstance(result, dict) and result.get("status") == "pass" and str(result.get("evidence") or "").strip())
     missing = sorted(set(sample_gate.get("acceptanceIds", [])) - passed_ids)
     if missing:
         blockers.append(f"Sample gate acceptance IDs have not passed: {', '.join(missing)}")
@@ -2809,7 +2810,10 @@ def status(args: argparse.Namespace) -> None:
         if versions:
             report["handoffVersions"] = versions
         report["blockers"].extend(issues)
-        if getattr(args, "summary_only", False):
+        if getattr(args, "overview", False):
+            frontier = dispatch_frontier(state)
+            output = management_view(state, workers, report, frontier, sample_gate_blockers(state))
+        elif getattr(args, "summary_only", False):
             output = continuation(state, workers, report)
             output["completionIssues"] = inquiry_completion_blockers(state.get("inquiry"), state.get("contractRevision"))
         else:
@@ -3194,7 +3198,28 @@ def claim_dispatch(args: argparse.Namespace) -> None:
     if not existing:
         save_state(path, state)
     action = "create" if not existing else "already-registered" if claim["status"] == "bound" else "reconcile-existing-creation"
-    print(json.dumps({**claim, "creationAction": action, "capacity": capacity(state)}, ensure_ascii=False, indent=2))
+    result = {**claim, "creationAction": action, "capacity": capacity(state)}
+    # Project the locked fields without inventing any host identity or evidence.
+    if claim["status"] == "reserved" and lane.get("recommendedRuntime") == "managed_agent_worker":
+        fields = {k: claim[k] for k in ("lane", "claimId", "requestId", "contractRevision")}
+        fields["statePath"] = args.state
+        fields["laneRuntime"] = lane["recommendedRuntime"]
+        needs = ["workerId", "runtimeHandle", "threadToolCheck"]
+        if is_graph_state(state):
+            needs.extend(["packetId", "packetDigest"])
+        elif lane.get("purpose"):
+            fields["task"] = lane["purpose"]
+        else:
+            needs.append("task")
+        if is_semantic_strict(state):
+            fields.update(contractDigest=state["contractDigest"],
+                          deliverableFingerprint=state["contractSpec"]["deliverableFingerprint"])
+        if lane["writeBoundary"] == "approved-target":
+            needs.extend(["toolProfile", "credentialPolicy"])
+        if (state["executionPolicy"].get("independentReviewRequired") or lane["kind"] in DECISION_REVIEW_KINDS) and review_subject_workers(state, lane["name"]):
+            needs.append("reviewsWorkerIds")
+        result["registration"] = {"arguments": fields, "supply": needs}
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 def release_dispatch_command(args: argparse.Namespace) -> None:
@@ -4635,6 +4660,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("status")
     p.add_argument("--observed-contributions", default="", help="Relevant host activity JSON or @path")
     p.add_argument("--summary-only", action="store_true")
+    p.add_argument("--overview", action="store_true", help="Show a compact Markdown board of recorded work")
     p.add_argument("--state", required=True)
     p.set_defaults(func=status)
 

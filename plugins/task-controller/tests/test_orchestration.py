@@ -62,6 +62,18 @@ def lane(
 
 
 class OrchestrationPlanTests(unittest.TestCase):
+    def test_local_draft_hint_is_advisory_and_respects_shared_targets(self):
+        parts = [dict(lane(name, role="primary", authority="implement", depends=[], capability="writer",
+                           boundary="draft-file", targets=[name], handoff_risk="low"), workerRequired=False)
+                 for name in ("a", "b")]
+        def hints():
+            plan = compile_orchestration_plan(parts, active_capability_ids={"writer"})
+            self.assertNotIn("parallel_drafts", [item["code"] for item in plan["blockers"]])
+            return [item["lanes"] for item in plan["warnings"] if item["code"] == "parallel_drafts"]
+        self.assertEqual([["a", "b"]], hints())
+        parts[1]["writeTargets"] = ["a"]
+        self.assertEqual([], hints())
+
     def test_intermediate_review_only_depends_on_the_artifact_it_judges(self) -> None:
         lanes = [
             lane("design", role="primary", authority="define", owner=True, depends=[], capability="design", outputs=["spec"]),

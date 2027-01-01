@@ -8,9 +8,9 @@ KY-TASK 为 Codex Desktop 中的系统型开发与复杂项目提供持续总控
 
 ## 核心能力
 
-**0.11.0** 支持在同一任务中按需调度后台子代理和项目内独立会话。可在关键文件送评和采用前[核对交接版本](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs)。在已有 `workflow_only` 任务中，给需要核对的输入和输出标记 `file-sha256:<key>`。普通直接任务无需建档。
+**0.12.0** 支持按任务混用后台子代理和项目内独立会话。批量制作时先用代表样稿验证共用做法，再按需要分组生产、统一整合。可在关键文件送评和采用前[核对交接版本](plugins/task-controller/skills/task-controller/references/runtime-protocol.md#versioned-file-handoffs)。在已有 `workflow_only` 任务中，给需要核对的输入和输出标记 `file-sha256:<key>`。普通直接任务无需建档。
 
-使用 `task_controller_status` 的 `summaryOnly: true` 恢复负责人、关键判断、未决事项和交付版本。目录、格式转换及远端结果需按[当前交付与验收](plugins/task-controller/skills/task-controller/references/current-delivery.md)单独核对。
+`task_controller_status` 用 `overview: true` 查看已登记工作的分工、依赖、回传和阻塞。仅登记审阅时会标明覆盖范围。用 `summaryOnly: true` 恢复负责人、关键判断、未决事项和交付版本。目录、格式转换及远端结果需按[当前交付与验收](plugins/task-controller/skills/task-controller/references/current-delivery.md)单独核对。
 
 - 总控判断与综合：区分用户意图、候选解释、建议和已确定决定；探究、执行与复核可以往返，最终综合成适合用途的结果，而不是汇总工作者报告。
 - 协同探究记录：总控维护当前理解、证据、待验证解释、未决问题和变化依据；可在契约前开始，进入执行和修订后保留历史，不要求用户填写或逐条确认。

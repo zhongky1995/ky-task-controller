@@ -26,6 +26,13 @@ to implement the selected mode, not additional reasons to force a split.
    project Session for ongoing ownership or direct user collaboration.
    Mix as useful. Preserve explicit runtime choices and valid task authority.
 
+For repeat production, compare parallel production with the handoff cost,
+shared tools, capacity, rework and loss of variety. Delegate useful production
+units as well as checks. Keep coupled elements together and a single final
+writer. Validate a representative output in its real use before expanding.
+Recheck uncovered variations when the scope grows. Keep unaffected work moving.
+Use [work orchestration](work-orchestration.md) for the existing graph and board.
+
 An independent reviewer must be a different worker who did not produce the
 work. A new role prompt or a fork of the producer history cannot deliver a
 fresh read. For blind review give a new worker only the agreed artifact version,

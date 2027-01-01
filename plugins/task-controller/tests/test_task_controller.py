@@ -1576,9 +1576,11 @@ class SemanticStrictTests(ControllerTestCase):
         self.init_strict(lanes, spec=self.strict_spec(sample=True))
         early = self.register_strict("writer", "implementation", "agent-writer", ok=False)
         self.assertIn("Sample gate lane has not passed", early.stderr)
+        self.assertIn("尚未通过", self.output(self.command("status", "--overview"))["overview"])
         self.register_strict("sample-worker", "sample", "agent-sample")
         self.strict_callback("sample-worker", "sample", checks=self.strict_checks("source-1", "acceptance-1"))
         self.command("complete-lane", "--lane", "sample", "--artifact", "sample.artifact")
+        self.assertIn("已通过", self.output(self.command("status", "--overview"))["overview"])
         self.register_strict("writer", "implementation", "agent-writer")
 
     def test_correction_event_is_persisted_and_blocks_progress(self) -> None:
@@ -1842,6 +1844,56 @@ class BusinessDeliveryContractTests(ControllerTestCase):
             self.assertIn(heading, content)
 
 
+class McpWorkerTests(ControllerTestCase):
+    def call(self, action: str, *, errors=(), **args):
+        request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "task_controller_" + action, "arguments": {"statePath": str(self.state), **args},
+        }}
+        before = self.state.read_bytes()
+        result = subprocess.run(["node", str(SERVER)], cwd=ROOT, input=json.dumps(request) + "\n",
+                                text=True, capture_output=True, check=True, timeout=10)
+        response = json.loads(result.stdout)
+        if errors:
+            self.assertEqual(before, self.state.read_bytes())
+            self.assertEqual(-32602, response["error"]["code"])
+            for text in errors:
+                self.assertIn(text, response["error"]["message"])
+            return
+        self.assertNotIn("error", response)
+        return response["result"]["structuredContent"]["result"]
+
+    def test_retry_registration_and_nonpass_callback(self):
+        self.init_state([{"name": "research", "kind": "evidence", "workerRequired": True}],
+                        required_worker_lanes=["research"])
+        identity = dict(workerId="w", lane="research", runtimeHandle="agent")
+        self.call("register_worker", **identity, runtime="managed_agent_worker",
+                  callbackMode="managed_result_collected",
+                  errors=("laneRuntime", "callbackModeExpected", "requestId", "threadToolCheck", "task",
+                          "do not dispatch again"))
+        self.call("register_worker", **identity, task="collect", errors=("laneRuntime", "threadToolCheck"))
+        worker = self.call("register_worker", **identity, laneRuntime="managed_agent_worker",
+                           requestId="r", task="collect", threadToolCheck="fixture host returned agent")
+        self.assertEqual("managed_agent_worker", worker["laneRuntime"])
+        self.call("record_callback", workerId="w", lane="research", decision="blocked", artifact="file",
+                  errors=("fromLane", "gateDecision"))
+        callback = dict(fromLane="research", requestId="r", artifact="file")
+        self.call("record_callback", **callback, decision="blocked", errors=("gateDecision",))
+        self.call("record_callback", **callback, gateDecision="pass", decision="blocked", errors=("gateDecision",))
+        self.call("record_callback", **callback, messageType="blocker", errors=("gateDecision",))
+        self.call("record_callback", **callback, gateDecision="", errors=("gateDecision",))
+        self.call("record_callback", **callback, workerId="other", errors=("same worker",))
+        blocked = self.call("record_callback", **callback, gateDecision="blocked")
+        self.assertEqual("blocked", blocked["decision"])
+
+    def test_legacy_section_and_implicit_completion(self):
+        self.init_state([{"name": "research", "kind": "evidence"}], mode="direct", split_requirement="none")
+        worker = self.call("register_worker", lane="research", workerId="w", task="collect")
+        self.assertEqual("single_thread_section", worker["laneRuntime"])
+        result = self.call("record_callback", fromLane="research", workerId="w", artifact="report",
+                           callbackModeObserved="controller_poll_recovery")
+        self.assertEqual("pass", result["decision"])
+
+
 class McpSchemaTests(unittest.TestCase):
     def test_tools_list_exposes_v2_tools_and_runtime_enums(self) -> None:
         request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}) + "\n"
@@ -1888,6 +1940,14 @@ class McpSchemaTests(unittest.TestCase):
         self.assertIn("managed_agent_worker", register["laneRuntime"]["enum"])
         self.assertIn("managed_result_collected", register["callbackModeExpected"]["enum"])
         register_schema = tools["task_controller_register_worker"]["inputSchema"]
+        self.assertFalse(register_schema["additionalProperties"])
+        self.assertNotIn("default", register["laneRuntime"])
+        self.assertIn({"required": ["packetId", "packetDigest"]}, register_schema["anyOf"])
+        self.assertTrue(any(
+            "managed_agent_worker" in rule["if"]["properties"].get("laneRuntime", {}).get("enum", [])
+            and {"requestId", "runtimeHandle", "threadToolCheck"} <= set(rule["then"]["required"])
+            for rule in register_schema["allOf"]
+        ))
         native_rule = next(
             rule for rule in register_schema["allOf"]
             if rule["if"]["properties"]["laneRuntime"].get("const") == "native_thread_lane"
